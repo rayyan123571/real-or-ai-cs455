@@ -1,22 +1,29 @@
 [theme]
-base = "light"
-primaryColor = "#2B47C9"
-backgroundColor = "#F2F4F7"
-secondaryBackgroundColor = "#E7EBF1"
-textColor = "#18202F"
-borderColor = "#D8DDE6"
-baseRadius = "10px"
-font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-headingFont = "IBM Plex Sans Condensed:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap"
+base = "dark"
+primaryColor = "#4C7DFF"
+backgroundColor = "#070B16"
+secondaryBackgroundColor = "#131D33"
+textColor = "#E7ECF5"
+linkColor = "#7DA2FF"
+borderColor = "#253049"
+baseRadius = "8px"
+buttonRadius = "8px"
+font = "DM Sans:https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
+headingFont = "Space Grotesk:https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&display=swap"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#4C7DFF", "#7C879E", "#34D399", "#FBBF24", "#FB7185", "#7C4DFF"]
+dataframeHeaderBackgroundColor = "#131D33"
 
 [theme.sidebar]
-backgroundColor = "#E9EDF3"
+backgroundColor = "#0A1020"
 
 [server]
 maxUploadSize = 10
+enableXsrfProtection = true
 
 [browser]
 gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
+showErrorDetails = "none"

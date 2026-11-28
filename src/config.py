@@ -94,6 +94,15 @@ ROBUSTNESS_LEVELS = {
 # only (real photos + SD 1.5 / BigGAN / ADM), so the unseen generators stay
 # untouched. The raw CLIP probe squeezes its outputs into ~0.2-0.8; this
 # spreads them without changing which side of the threshold most images fall.
+# The exact deployed checkpoints: Hugging Face repo commit and SHA-256 of each
+# file. download_models() refuses anything that doesn't match, so a changed or
+# corrupted upload can never silently replace the evaluated model.
+MODEL_REPO_REVISION = "38521cf61d2da557c89f9661b640990b9f48cfeb"
+MODEL_SHA256 = {
+    "clip_vitl14.pt": "f252e105b89eedce7830feeaa5d152f777c25e15672ff8f06b032ae1c74d56c8",
+    "efficientnet_b0.pt": "c00ae807f9b2496a17a710f290951219abe7580718d86d43231f2b4f1ac518c3",
+}
+
 CALIBRATION = {
     "clip_vitl14": (3.713, 0.379),
 }

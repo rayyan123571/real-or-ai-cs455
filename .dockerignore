@@ -1,7 +1,20 @@
+# keep the build context small and free of secrets
+.git
+.github
 data/
 outputs/
+models/*.pt
 notebooks/
 tests/
-.git
-__pycache__
+deploy/
+scripts/
+**/__pycache__
 *.ipynb
+.pytest_cache/
+.env
+.env.*
+*.pem
+*.key
+kaggle.json
+.streamlit/secrets.toml
+design-system/

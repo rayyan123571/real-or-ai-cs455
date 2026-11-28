@@ -1,10 +1,21 @@
+# data and training outputs (large; kept on Google Drive)
 data/
 outputs/
 models/*.pt
 !models/.gitkeep
+
+# python
 __pycache__/
+*.pyc
 .ipynb_checkpoints/
 .pytest_cache/
-*.pyc
+.venv/
+venv/
+
+# secrets: never commit tokens or keys
 .env
+.env.*
+.streamlit/secrets.toml
 kaggle.json
+*.pem
+*.key

@@ -22,6 +22,12 @@ from .transforms import build_eval_transform, jpeg_compress, perturb
 from .utils import get_device
 
 MAX_PIXELS = 40_000_000  # refuse absurdly large images (decompression bombs)
+MIN_SIDE = 32             # smaller images carry too little signal to judge
+ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP", "BMP")  # the JPEG opener also covers MPO files from phone cameras
+
+
+class ImageRejected(ValueError):
+    """The upload is not an image this service accepts (message is user-facing)."""
 
 
 def verdict_from_prob(p: float, low: float = 0.35, high: float = 0.65) -> str:
@@ -34,10 +40,30 @@ def verdict_from_prob(p: float, low: float = 0.35, high: float = 0.65) -> str:
 
 def load_image(data: bytes) -> Image.Image:
     """Decode uploaded bytes to RGB. The original file format is kept in
-    `img.format` because the model input normalisation depends on it."""
+    `img.format` because the model input normalisation depends on it.
+
+    Only the formats in ALLOWED_FORMATS are decoded (Pillow would otherwise
+    also open EPS, TIFF and others, some through external programs), images
+    over MAX_PIXELS are refused instead of decoded, and truncated or corrupt
+    files raise ImageRejected with a message that can be shown to the user."""
+    import warnings
+
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
-    img = Image.open(io.BytesIO(data))
-    img.load()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
+            img.load()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise ImageRejected(f"This image is too large to analyse safely (over {MAX_PIXELS // 1_000_000} "
+                            "megapixels). Use a smaller copy.")
+    except Image.UnidentifiedImageError:
+        raise ImageRejected("This file isn't a supported image. Use a JPG, PNG, WebP or BMP file.")
+    except (OSError, SyntaxError, ValueError) as e:
+        raise ImageRejected(f"This image file is damaged or incomplete ({e}). Try exporting it again.")
+    if min(img.size) < MIN_SIDE:
+        raise ImageRejected(f"This image is only {img.size[0]} × {img.size[1]} pixels. Use one at least "
+                            f"{MIN_SIDE} pixels on each side.")
     fmt = img.format
     if img.mode in ("RGBA", "LA", "P"):
         out = Image.new("RGB", img.size, (255, 255, 255))
@@ -65,19 +91,42 @@ def pil_to_b64(img: Image.Image, fmt="PNG") -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def download_models(model_dir, repo_id: str) -> list:
+def _sha256(path) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(8 * 2**20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def download_models(model_dir, repo_id: str, revision: str | None = None) -> list:
     """Fetch *.pt checkpoints from a Hugging Face *model* repo (free hosting
-    for large files) into model_dir, skipping files that are already there."""
+    for large files) into model_dir, skipping files that are already there.
+
+    The repo commit is pinned (config.MODEL_REPO_REVISION unless overridden
+    with $MODEL_REVISION) and every downloaded file is checked against
+    config.MODEL_SHA256; a mismatch deletes the file and raises, so the app
+    never runs a model other than the one that was evaluated."""
     from huggingface_hub import hf_hub_download, list_repo_files
 
     model_dir = Path(model_dir)
     model_dir.mkdir(parents=True, exist_ok=True)
+    revision = revision or os.environ.get("MODEL_REVISION") or config.MODEL_REPO_REVISION
     got = []
-    for f in list_repo_files(repo_id):
-        if f.endswith(".pt"):
-            if not (model_dir / Path(f).name).exists():
-                hf_hub_download(repo_id, f, local_dir=model_dir)
-            got.append(f)
+    for f in list_repo_files(repo_id, revision=revision):
+        if not f.endswith(".pt"):
+            continue
+        dest = model_dir / Path(f).name
+        if not dest.exists():
+            hf_hub_download(repo_id, f, revision=revision, local_dir=model_dir)
+            want = config.MODEL_SHA256.get(dest.name)
+            if want and _sha256(dest) != want:
+                dest.unlink()
+                raise RuntimeError(f"{dest.name} from {repo_id}@{revision[:8]} does not match the expected "
+                                   "checksum; refusing to load it.")
+        got.append(f)
     return got
 
 
@@ -166,11 +215,16 @@ class Predictor:
         return mode == "auto" and self.device.type == "cpu" and Path(path).stat().st_size > 300e6
 
     @torch.no_grad()
-    def prob_ai(self, img: Image.Image, model_name=None) -> float:
+    def raw_prob_ai(self, img: Image.Image, model_name=None) -> float:
+        """Softmax output of the network for the AI class (no calibration)."""
         _, model, meta = self._get(model_name)
         tf = build_eval_transform(meta["img_size"], model.norm_mean, model.norm_std)
         x = tf(to_model_input(img)).unsqueeze(0).to(self.device)
-        p = float(torch.softmax(model(x).float(), 1)[0, 1])
+        return float(torch.softmax(model(x).float(), 1)[0, 1])
+
+    def calibrate(self, p: float, model_name=None) -> float:
+        """Platt scaling fitted on held-out images of the training generators
+        (config.CALIBRATION). Models without an entry are returned unchanged."""
         name = model_name or self.default
         if name in self.calibration:
             a, b = self.calibration[name]
@@ -178,13 +232,20 @@ class Predictor:
             p = 1.0 / (1.0 + math.exp(-(a * math.log(p / (1 - p)) + b)))
         return p
 
+    def is_calibrated(self, model_name=None) -> bool:
+        return (model_name or self.default) in self.calibration
+
+    def prob_ai(self, img: Image.Image, model_name=None) -> float:
+        return self.calibrate(self.raw_prob_ai(img, model_name), model_name)
+
     def predict(self, data_or_img, model_name=None, explain=False, provenance=True) -> dict:
         """Full prediction for one image (bytes or PIL)."""
         raw = data_or_img if isinstance(data_or_img, (bytes, bytearray)) else None
         img = load_image(raw) if raw is not None else data_or_img
         name, model, meta = self._get(model_name)
         t = time.perf_counter()
-        p = self.prob_ai(img, name)
+        raw_p = self.raw_prob_ai(img, name)
+        p = self.calibrate(raw_p, name)
         ms = (time.perf_counter() - t) * 1000
         out = {
             "model": name,
@@ -193,6 +254,8 @@ class Predictor:
             "prob_ai": round(p, 4),
             "prob_real": round(1 - p, 4),
             "confidence": round(max(p, 1 - p), 4),
+            "prob_ai_raw": round(raw_p, 4),
+            "calibrated": self.is_calibrated(name),
             "inference_ms": round(ms, 1),
             "image_size": list(img.size),
             "input_format": getattr(img, "format", None),

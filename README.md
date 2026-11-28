@@ -37,13 +37,19 @@ RealOrAI-CS455/
 │   └── colab.py          Google Colab + Drive helpers
 ├── app/
 │   ├── api.py            FastAPI service
-│   └── streamlit_app.py  web app
+│   ├── streamlit_app.py  web app entry point: navbar, page routing, footer
+│   ├── ui.py             design tokens, CSS, upload validation, result components
+│   ├── screens/          home, detect (AI Detection), how (How It Works), about
+│   ├── examples/         10 benchmark sample images
+│   └── assets/results.json  evaluation numbers shown in the app
 ├── notebooks/            01 data & EDA · 02 training · 03 evaluation · 04 deployment (Google Colab)
 ├── deploy/prepare_space.py   builds Hugging Face Space folders
 ├── tests/                end-to-end tests (pytest, CPU, ~30 s)
-├── scripts/              toy-data generator, notebook builder
+├── scripts/              toy-data generator, notebook builder, prediction-consistency check, browser e2e test
+├── docs/REDESIGN_REPORT.md  audit, accuracy protection, redesign, hosting and test report
 ├── models/               put trained checkpoints (*.pt) here for the app
-├── Dockerfile, docker-compose.yml
+├── .streamlit/config.toml   theme and server settings
+├── Dockerfile, docker-compose.yml, .dockerignore
 └── requirements.txt / requirements-deploy.txt
 ```
 
@@ -142,33 +148,67 @@ Live: **https://real-or-ai-cs455-dqhyzc6gieszqvzqs2cpcv.streamlit.app/**
 ```bash
 streamlit run app/streamlit_app.py
 ```
+Dark interface built from a UI/UX Pro Max design system (Dark Mode OLED base, Space Grotesk + DM Sans,
+electric-blue/purple accents, glass only on the navbar and hero), code in `app/ui.py` and `app/screens/`.
+
 | Page | What it does |
 |---|---|
-| Check an image | upload, link or one of 10 benchmark examples → verdict with an evidence meter, Grad-CAM with adjustable strength, Fourier-spectrum view, file / C2PA provenance, JSON report download, recent-checks list |
-| Stress test | applies JPEG, shrinking, blur or noise and shows whether the verdict holds, with a sweep chart |
-| Compare detectors | the same picture through both deployed detectors |
-| Batch check | up to 30 pictures, summary counts, CSV download |
-| Results | the project's findings: dataset bias, seen vs unseen generators, per-generator and robustness charts |
-| How it works | the pipeline, limits and references |
+| Home | hero, how it works, why it can be trusted, measured results, limitations, FAQ |
+| AI Detection | drag-and-drop upload or image link → preview → **Analyze image** → verdict ring with calibrated probabilities for both classes, low-confidence warning, JSON report; lazy evidence tabs: analysis details, Grad-CAM, frequency view, stress test, detector comparison; 10 benchmark samples; batch mode (30 images, search, filter, pagination, CSV export) |
+| How It Works | pipeline, model, data and bias fix, how to read a score, evaluation charts |
+| About | the project, what it is built on, technology |
 
 Inference matches training: non-JPEG uploads are saved as JPEG (quality 96) first, as every training
 image was. The CLIP probe's probabilities are calibrated (Platt scaling fitted on training-generator
-images only). On CPU the CLIP weights are stored in float16 and computed in float32 (`src/lowmem.py`),
-which halves memory with no change in predictions; int8 quantisation was tested and rejected because it
-moved predictions on real photos by up to 0.25.
+images only); the raw model score is shown next to it. On CPU the CLIP weights are stored in float16 and
+computed in float32 (`src/lowmem.py`): about half the memory, same predictions (checked on 700 test
+images, see `docs/REDESIGN_REPORT.md`). Uploads are validated before they reach the model: 10 MB limit,
+JPG/PNG/WebP/BMP only (decoded with Pillow restricted to those formats), at least 32 px per side, no
+decompression bombs, damaged files rejected with a clear message. Image links must be public http(s)
+addresses that return an image (private/internal addresses are refused, also after redirects).
 
 ## 8. Deployment
 
-* **Docker:** `docker compose up --build` → API on :8000, web app on :8501 (mounts `./models`).
-* **Free hosting (used for this project, notebook 05):** checkpoints in a free Hugging Face *model*
-  repo; web app on **Streamlit Community Cloud** (`app/streamlit_app.py`, `app/requirements.txt`,
-  Python 3.12) which downloads the models on first start; live API demo through a Cloudflare tunnel.
-  The app keeps one model in memory at a time and memory-maps checkpoints, so CLIP ViT-L fits in
-  ~2 GB RAM.
-* **Hugging Face Spaces (needs a PRO plan for Docker apps):** `python deploy/prepare_space.py
-  --models models/*.pt` builds `deploy/space_web` and `deploy/space_api`; notebook 04 uploads them.
+**Current: Streamlit Community Cloud (free).** It gives each app about 2.7 GB of memory; this app runs at
+about 1.3 GB with peaks near 2.3 GB while the model loads, so it fits. Apps sleep after 12 hours without
+visitors and take about a minute to wake. Settings: main file `app/streamlit_app.py`, Python 3.12,
+requirements in `app/requirements.txt`. The models are downloaded from the Hugging Face model repo
+`rayyanch/real-or-ai-models` at a pinned commit and checked against their SHA-256 (`src/config.py`), so
+a different file can never be loaded silently.
 
-## 9. Tests
+| Option (checked Nov 2026) | Free tier | Fits a 1.2 GB CLIP model? | Notes |
+|---|---|---|---|
+| Streamlit Community Cloud | yes | yes (~2.7 GB per app) | sleeps after 12 h idle; current host |
+| Hugging Face Spaces | CPU Basic now needs PRO ($9/month) for Docker/Streamlit apps | yes (16 GB) | our Space creation failed with 402 |
+| Render | 512 MB RAM, sleeps after 15 min | no | Standard plan (2 GB) is $25/month |
+| Railway | $1/month credit, 0.5 GB per service | no | Hobby $5/month plus usage |
+| Oracle Cloud Always Free VM | 2 Arm cores, 12 GB (since June 2026) | yes | needs a card for sign-up; you run the VM |
+
+**Docker (any VM or paid platform):**
+```bash
+docker build -t real-or-ai .
+docker run -p 8501:8501 -v realorai-models:/app/models real-or-ai      # web app
+docker compose up --build                                               # web app :8501 + API :8000
+```
+The image does not contain the checkpoints; they are downloaded and verified on first start into the
+`/app/models` volume. No secrets are needed for the public model repo; never commit tokens
+(`.gitignore` and `.dockerignore` exclude `.env` and `.streamlit/secrets.toml`).
+
+## 9. Run locally on Windows
+
+```powershell
+git clone https://github.com/rayyan123571/real-or-ai-cs455.git
+cd real-or-ai-cs455
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-deploy.txt
+streamlit run app/streamlit_app.py
+```
+The first start downloads the two checkpoints (about 1.2 GB) into `models\`. Open http://localhost:8501.
+Tests: `pip install pytest` then `pytest -q`.
+
+## 10. Tests
 
 ```bash
 python scripts/make_synthetic_data.py   # optional toy data
@@ -177,7 +217,7 @@ pytest -q                               # 20 tests: data, bias fix, all 7 models
 ```
 The toy dataset is only for testing the code paths — never for reported results.
 
-## 10. Limitations
+## 11. Limitations
 
 * Accuracy drops on generators the model never saw, especially 2025-26 commercial models.
 * Partly edited (inpainted) photos are out of scope.

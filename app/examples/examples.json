@@ -3,60 +3,90 @@
   "file": "photo_car.jpg",
   "truth": "real",
   "source": "Camera photo (ImageNet)",
-  "label": "Photo: car"
+  "label": "Photo: car",
+  "name": "Car",
+  "origin": "Camera photo",
+  "button": "Check car photo"
  },
  {
   "file": "photo_dog.jpg",
   "truth": "real",
   "source": "Camera photo (ImageNet)",
-  "label": "Photo: dog"
+  "label": "Photo: dog",
+  "name": "Dog",
+  "origin": "Camera photo",
+  "button": "Check dog photo"
  },
  {
   "file": "photo_skunk.jpg",
   "truth": "real",
   "source": "Camera photo (ImageNet)",
-  "label": "Photo: skunk"
+  "label": "Photo: skunk",
+  "name": "Skunk",
+  "origin": "Camera photo",
+  "button": "Check skunk photo"
  },
  {
   "file": "sd15_chicken.png",
   "truth": "ai",
   "source": "Stable Diffusion 1.5",
-  "label": "Stable Diffusion 1.5"
+  "label": "Stable Diffusion 1.5",
+  "name": "Chicken",
+  "origin": "Stable Diffusion 1.5, seen in training",
+  "button": "Check chicken image"
  },
  {
   "file": "biggan.png",
   "truth": "ai",
   "source": "BigGAN",
-  "label": "BigGAN"
+  "label": "BigGAN",
+  "name": "BigGAN sample",
+  "origin": "BigGAN, seen in training",
+  "button": "Check BigGAN image"
  },
  {
   "file": "glide_meerkat.png",
   "truth": "ai",
   "source": "GLIDE (never seen in training)",
-  "label": "GLIDE (unseen)"
+  "label": "GLIDE (unseen)",
+  "name": "Meerkat",
+  "origin": "GLIDE, never seen",
+  "button": "Check meerkat image"
  },
  {
   "file": "vqdm.png",
   "truth": "ai",
   "source": "VQDM (never seen in training)",
-  "label": "VQDM (unseen)"
+  "label": "VQDM (unseen)",
+  "name": "VQDM sample",
+  "origin": "VQDM, never seen",
+  "button": "Check VQDM image"
  },
  {
   "file": "wukong_wolf.png",
   "truth": "ai",
   "source": "Wukong (never seen in training)",
-  "label": "Wukong (unseen)"
+  "label": "Wukong (unseen)",
+  "name": "Wolf",
+  "origin": "Wukong, never seen",
+  "button": "Check wolf image"
  },
  {
   "file": "midjourney_sloth.png",
   "truth": "ai",
   "source": "Midjourney (never seen in training)",
-  "label": "Midjourney (unseen)"
+  "label": "Midjourney (unseen)",
+  "name": "Sloth",
+  "origin": "Midjourney, never seen",
+  "button": "Check sloth image"
  },
  {
   "file": "midjourney_portrait.png",
   "truth": "ai",
   "source": "Midjourney: a hard case the model misses",
-  "label": "Midjourney, missed"
+  "label": "Midjourney, missed",
+  "name": "Portrait",
+  "origin": "Midjourney, a known miss",
+  "button": "Check portrait image"
  }
 ]

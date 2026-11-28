@@ -16,46 +16,53 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-st.set_page_config(page_title="Real or AI?", page_icon=":material/center_focus_strong:", layout="wide")
+st.set_page_config(page_title="Real or AI? | AI image detector", page_icon=":material/center_focus_strong:",
+                   layout="wide", initial_sidebar_state="collapsed")
 
 import ui  # noqa: E402
-import views  # noqa: E402
+from screens import about, detect, home, how  # noqa: E402
 
 ui.apply_style()
 
-pred = ui.get_predictor()
-if not pred.available:
-    st.title("Real or AI?")
-    st.error("No trained model was found. Put a checkpoint (*.pt) in the models folder or set MODEL_REPO to "
-             "the Hugging Face repo that holds them, then reload.")
-    st.stop()
+PAGES = {
+    "home": st.Page(home.render, title="Home", icon=":material/home:", default=True),
+    "detect": st.Page(detect.render, title="AI Detection", icon=":material/center_focus_strong:", url_path="detect"),
+    "how": st.Page(how.render, title="How It Works", icon=":material/account_tree:", url_path="how-it-works"),
+    "about": st.Page(about.render, title="About", icon=":material/info:", url_path="about"),
+}
+st.session_state["_pages"] = PAGES
+nav = st.navigation(list(PAGES.values()), position="hidden")
 
-with st.sidebar:
-    st.markdown("### Real or AI?")
-    st.caption("AI-generated image detector. CS455 Deep Learning, Air University Multan.")
-    names = pred.available
-    default = names.index(pred.default) if pred.default in names else 0
-    st.session_state["model"] = st.selectbox("Detector", names, index=default, format_func=ui.model_title)
-    st.caption(ui.MODEL_NOTES.get(st.session_state["model"], ("", ""))[1])
-    st.markdown("**Verdict scale**")
-    st.caption("Below 35%: likely a real photo. 35 to 65%: unsure. Above 65%: likely AI-generated.")
+# ---------------------------------------------------------------- navbar
+with st.container(key="navbar"):
+    c_brand, c_links, c_cta, c_menu = st.columns([3, 6, 2.2, 1.2], vertical_alignment="center")
+    c_brand.markdown(f'<div class="brand"><div class="mark">{ui.icon("scan", 20)}</div>'
+                     '<div><b>Real or AI?</b><span>AI image detector</span></div></div>', unsafe_allow_html=True)
+    with c_links, st.container(horizontal=True, key="nav_links", gap="small", horizontal_alignment="center"):
+        for p in PAGES.values():
+            st.page_link(p, label=p.title)
+    with c_cta, st.container(key="nav_cta"):
+        if st.button("Analyze an image", type="primary", key="nav_analyze", icon=":material/arrow_forward:",
+                     icon_position="right", width="stretch"):
+            st.switch_page(PAGES["detect"])
+    with c_menu, st.container(key="nav_menu"):
+        with st.popover("Menu", icon=":material/menu:", width="stretch"):
+            for p in PAGES.values():
+                st.page_link(p, label=p.title, icon=p.icon, width="stretch")
 
-nav = st.navigation([
-    st.Page(views.check_page, title="Check an image", icon=":material/image_search:", url_path="check", default=True),
-    st.Page(views.stress_page, title="Stress test", icon=":material/tune:", url_path="stress-test"),
-    st.Page(views.compare_page, title="Compare detectors", icon=":material/compare:", url_path="compare"),
-    st.Page(views.batch_page, title="Batch check", icon=":material/photo_library:", url_path="batch"),
-    st.Page(views.research_page, title="Results", icon=":material/insights:", url_path="results"),
-    st.Page(views.about_page, title="How it works", icon=":material/info:", url_path="how-it-works"),
-], position="top")
 nav.run()
 
-# drawn after the page so the check that just ran is already in the list
-hist = st.session_state.get("history", [])
-if hist:
-    with st.sidebar:
-        st.markdown("**Recent checks**")
-        for h in hist:
-            st.markdown(f'<div class="hist"><span class="dot" style="background:{ui.colour(h["label"])}"></span>'
-                        f'{h["name"][:30]}<br><span>{ui.pct_text(h["prob"])} AI, {h["label"].lower()}</span></div>',
-                        unsafe_allow_html=True)
+# ---------------------------------------------------------------- footer
+st.markdown(f"""
+<footer class="footer">
+  <div><div class="brand"><div class="mark">{ui.icon("scan", 20)}</div><div><b>Real or AI?</b>
+  <span>AI image detector</span></div></div>
+  <p class="sm" style="margin-top:12px;max-width:44ch">A deep-learning detector for AI-generated images. CS455 Deep
+  Learning project, Air University Multan.</p></div>
+  <div><h4>Product</h4><ul><li><a href="/detect" target="_self">AI Detection</a></li>
+  <li><a href="/how-it-works" target="_self">How It Works</a></li><li><a href="/about" target="_self">About</a></li></ul></div>
+  <div><h4>Project</h4><ul><li><a href="{ui.REPO_URL}" target="_blank" rel="noopener">Source code on GitHub</a></li>
+  <li><a href="https://github.com/GenImage-Dataset/GenImage" target="_blank" rel="noopener">GenImage benchmark</a></li></ul></div>
+  <div class="fine">Results are model assessments, not proof. Uploaded images are processed in memory for your
+  session only and are not stored. © 2026 Real or AI? project.</div>
+</footer>""", unsafe_allow_html=True)
