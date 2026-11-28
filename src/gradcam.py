@@ -29,18 +29,28 @@ def explain(model, img: Image.Image, img_size: int = config.IMG_SIZE, target_cla
 
     device = next(model.parameters()).device
     tf = build_eval_transform(img_size, model.norm_mean, model.norm_std)
-    dtype = next(model.parameters()).dtype
+    dtype = torch.float32
     x = tf(img.convert("RGB")).unsqueeze(0).to(device, dtype=dtype)
-    x.requires_grad_(True)  # needed when the backbone is frozen (CLIP probe)
+    handles = []
+    blocks = getattr(getattr(getattr(model, "visual", None), "transformer", None), "resblocks", None)
+    if getattr(model, "arch", "") == "clip_linear" and blocks is not None and len(blocks) > 1:
+        # frozen CLIP backbone: start the gradient graph just before the last
+        # block (the Grad-CAM layer). The result is identical, but memory and
+        # time drop a lot because the first 23 blocks need no backward pass.
+        handles.append(blocks[-2].register_forward_hook(
+            lambda m, i, o: o.detach().requires_grad_(True)))
+    else:
+        x.requires_grad_(True)  # frozen backbones without blocks
 
     layer, reshape = gradcam_layer(model)
-    if dtype != torch.float32:  # numpy has no bfloat16: hand Grad-CAM float32 maps
-        base = reshape
-        reshape = (lambda t: base(t).float()) if base else (lambda t: t.float())
     was_training = model.training
     model.eval()
-    with GradCAM(model=model, target_layers=[layer], reshape_transform=reshape) as cam:
-        heat = cam(input_tensor=x, targets=[ClassifierOutputTarget(target_class)])[0]
+    try:
+        with GradCAM(model=model, target_layers=[layer], reshape_transform=reshape) as cam:
+            heat = cam(input_tensor=x, targets=[ClassifierOutputTarget(target_class)])[0]
+    finally:
+        for h in handles:
+            h.remove()
     model.train(was_training)
 
     rgb = denormalize(x[0].float(), model.norm_mean, model.norm_std).astype(np.float32)

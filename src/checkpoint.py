@@ -28,7 +28,7 @@ def model_kwargs(cfg: dict) -> dict:
     return {k: cfg[k] for k in keys if k in cfg}
 
 
-def load_checkpoint(path, device="cpu", dtype=None, quantize=False):
+def load_checkpoint(path, device="cpu", dtype=None, quantize=False, half_storage=False):
     """Rebuild the model from its saved config and load the trained weights.
     Returns (model in eval mode, checkpoint dict).
 
@@ -69,9 +69,18 @@ def load_checkpoint(path, device="cpu", dtype=None, quantize=False):
         model.to(dtype)
     model.to(device).eval()
     model.quantized = False
+    if half_storage and device in ("cpu", torch.device("cpu")):
+        from .lowmem import enable_half_storage
+        enable_half_storage(model)  # float16 storage, float32 maths (same predictions)
+        # copy what is still float32 out of the memory-mapped file, so the
+        # 1.2 GB file mapping is released as soon as loading finishes
+        with torch.no_grad():
+            for t in list(model.parameters()) + list(model.buffers()):
+                if t.dtype != torch.float16:
+                    t.data = t.data.clone()
     if quantize and device in ("cpu", torch.device("cpu")):
-        # int8 dynamic quantisation of all Linear layers: CLIP ViT-L drops from
-        # 1.2 GB to ~0.6 GB and runs faster on CPU; predictions change by <0.001.
+        # int8 dynamic quantisation of Linear layers. NOT used by the app: on the
+        # trained CLIP model it shifted predictions by up to 0.25 (see lowmem.py).
         torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8, inplace=True)
         model.quantized = True
     return model, ckpt

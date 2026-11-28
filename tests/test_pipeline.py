@@ -138,7 +138,7 @@ def test_provenance_detects_sd_metadata():
     assert res["verdict"].startswith("Likely AI")
     plain = io.BytesIO()
     Image.new("RGB", (16, 16)).save(plain, "JPEG")
-    assert provenance_check(plain.getvalue())["verdict"].startswith("No provenance")
+    assert provenance_check(plain.getvalue())["verdict"].startswith("Nothing about its origin")
 
 
 def test_api(model_dir, sample_bytes, monkeypatch):
@@ -210,3 +210,35 @@ def test_suite_survives_a_diverging_run(toy_manifest, tmp_path, monkeypatch):
                      overrides={"img_size": 48, "batch_size": 16}, num_workers=0)
     assert len(df) == 2 and df.diverged.tolist() == [True, False]
     assert (tmp_path / "tiny_lr" / "results.png").exists()
+
+
+def test_half_storage_keeps_predictions_and_gradcam():
+    from src.gradcam import explain
+    from src.lowmem import enable_half_storage
+    from src.models import build_model
+
+    torch.manual_seed(0)
+    m = build_model("clip_linear", pretrained=False, clip_arch="ViT-B-32").eval()
+    x = torch.randn(3, 3, 224, 224)
+    with torch.no_grad():
+        ref = torch.softmax(m(x), 1)
+    enable_half_storage(m)
+    with torch.no_grad():
+        out = torch.softmax(m(x), 1)
+    assert (ref - out).abs().max() < 1e-3
+    assert any(p.dtype == torch.float16 for p in m.parameters())
+    _, heat = explain(m, Image.new("RGB", (256, 256), (40, 90, 160)))
+    assert heat.shape == (224, 224)
+
+
+def test_app_input_normalisation_matches_training():
+    from src.inference import load_image, to_model_input
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (10, 200, 30)).save(buf, "PNG")
+    png = load_image(buf.getvalue())
+    assert png.format == "PNG" and to_model_input(png).format == "JPEG"
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (10, 200, 30)).save(buf, "JPEG")
+    jpg = load_image(buf.getvalue())
+    assert to_model_input(jpg) is jpg

@@ -88,3 +88,12 @@ ROBUSTNESS_LEVELS = {
     "blur": [0.0, 1.0, 2.0, 3.0],
     "noise": [0.0, 0.02, 0.05, 0.1],
 }
+
+# Probability calibration (Platt scaling: p' = sigmoid(a * logit(p) + b)) for
+# shipped checkpoints, fitted on held-out images of the TRAINING generators
+# only (real photos + SD 1.5 / BigGAN / ADM), so the unseen generators stay
+# untouched. The raw CLIP probe squeezes its outputs into ~0.2-0.8; this
+# spreads them without changing which side of the threshold most images fall.
+CALIBRATION = {
+    "clip_vitl14": (3.713, 0.379),
+}

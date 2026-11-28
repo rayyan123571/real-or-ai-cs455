@@ -1,0 +1,62 @@
+[
+ {
+  "file": "photo_car.jpg",
+  "truth": "real",
+  "source": "Camera photo (ImageNet)",
+  "label": "Photo: car"
+ },
+ {
+  "file": "photo_dog.jpg",
+  "truth": "real",
+  "source": "Camera photo (ImageNet)",
+  "label": "Photo: dog"
+ },
+ {
+  "file": "photo_skunk.jpg",
+  "truth": "real",
+  "source": "Camera photo (ImageNet)",
+  "label": "Photo: skunk"
+ },
+ {
+  "file": "sd15_chicken.png",
+  "truth": "ai",
+  "source": "Stable Diffusion 1.5",
+  "label": "Stable Diffusion 1.5"
+ },
+ {
+  "file": "biggan.png",
+  "truth": "ai",
+  "source": "BigGAN",
+  "label": "BigGAN"
+ },
+ {
+  "file": "glide_meerkat.png",
+  "truth": "ai",
+  "source": "GLIDE (never seen in training)",
+  "label": "GLIDE (unseen)"
+ },
+ {
+  "file": "vqdm.png",
+  "truth": "ai",
+  "source": "VQDM (never seen in training)",
+  "label": "VQDM (unseen)"
+ },
+ {
+  "file": "wukong_wolf.png",
+  "truth": "ai",
+  "source": "Wukong (never seen in training)",
+  "label": "Wukong (unseen)"
+ },
+ {
+  "file": "midjourney_sloth.png",
+  "truth": "ai",
+  "source": "Midjourney (never seen in training)",
+  "label": "Midjourney (unseen)"
+ },
+ {
+  "file": "midjourney_portrait.png",
+  "truth": "ai",
+  "source": "Midjourney: a hard case the model misses",
+  "label": "Midjourney, missed"
+ }
+]

@@ -137,12 +137,25 @@ Uploads are limited to 10 MB and image types; non-images return 400/415; no mode
 
 ## 7. Web app
 
+Live: **https://real-or-ai-cs455-dqhyzc6gieszqvzqs2cpcv.streamlit.app/**
+
 ```bash
 streamlit run app/streamlit_app.py
 ```
-Tabs: **Check an image** (upload or URL → verdict, probabilities, Grad-CAM, provenance) ·
-**Robustness tester** (JPEG / downscale / blur / noise sliders, live re-prediction) ·
-**Compare models** · **Batch check** (CSV download) · **How it works**.
+| Page | What it does |
+|---|---|
+| Check an image | upload, link or one of 10 benchmark examples → verdict with an evidence meter, Grad-CAM with adjustable strength, Fourier-spectrum view, file / C2PA provenance, JSON report download, recent-checks list |
+| Stress test | applies JPEG, shrinking, blur or noise and shows whether the verdict holds, with a sweep chart |
+| Compare detectors | the same picture through both deployed detectors |
+| Batch check | up to 30 pictures, summary counts, CSV download |
+| Results | the project's findings: dataset bias, seen vs unseen generators, per-generator and robustness charts |
+| How it works | the pipeline, limits and references |
+
+Inference matches training: non-JPEG uploads are saved as JPEG (quality 96) first, as every training
+image was. The CLIP probe's probabilities are calibrated (Platt scaling fitted on training-generator
+images only). On CPU the CLIP weights are stored in float16 and computed in float32 (`src/lowmem.py`),
+which halves memory with no change in predictions; int8 quantisation was tested and rejected because it
+moved predictions on real photos by up to 0.25.
 
 ## 8. Deployment
 

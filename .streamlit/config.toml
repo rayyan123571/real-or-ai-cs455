@@ -1,0 +1,22 @@
+[theme]
+base = "light"
+primaryColor = "#2B47C9"
+backgroundColor = "#F2F4F7"
+secondaryBackgroundColor = "#E7EBF1"
+textColor = "#18202F"
+borderColor = "#D8DDE6"
+baseRadius = "10px"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+headingFont = "IBM Plex Sans Condensed:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#E9EDF3"
+
+[server]
+maxUploadSize = 10
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

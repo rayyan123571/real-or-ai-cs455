@@ -1,0 +1,252 @@
+{
+ "dataset": {
+  "name": "Tiny-GenImage (subset of GenImage, NeurIPS 2023)",
+  "total": 35000,
+  "real": 17500,
+  "per_generator": 2500,
+  "generators": [
+   "ADM",
+   "BigGAN",
+   "GLIDE",
+   "Midjourney",
+   "SD 1.5",
+   "VQDM",
+   "Wukong"
+  ],
+  "full_genimage_images": 2681167
+ },
+ "bias": {
+  "real_format": "JPEG (quality about 96), mixed sizes",
+  "ai_format": "PNG, one fixed size per generator",
+  "metadata_only_before": 1.0,
+  "metadata_only_after": 0.5
+ },
+ "models": [
+  {
+   "run": "M1 Custom CNN",
+   "seen": 0.898,
+   "unseen": 0.434,
+   "unseen_auc": 0.578,
+   "params_m": 1.17
+  },
+  {
+   "run": "M2 ResNet-50",
+   "seen": 0.952,
+   "unseen": 0.492,
+   "unseen_auc": 0.714,
+   "params_m": 23.5
+  },
+  {
+   "run": "M3 EfficientNet-B0",
+   "seen": 0.95,
+   "unseen": 0.476,
+   "unseen_auc": 0.704,
+   "params_m": 4.0
+  },
+  {
+   "run": "M3 EfficientNet-B0 (Optuna-tuned)",
+   "seen": 0.948,
+   "unseen": 0.453,
+   "unseen_auc": 0.667,
+   "params_m": 4.0
+  },
+  {
+   "run": "M4 ViT-B/16",
+   "seen": 0.98,
+   "unseen": 0.477,
+   "unseen_auc": 0.76,
+   "params_m": 85.8
+  },
+  {
+   "run": "M4b Swin-T",
+   "seen": 0.974,
+   "unseen": 0.47,
+   "unseen_auc": 0.747,
+   "params_m": 27.5
+  },
+  {
+   "run": "M5 CLIP ViT-L/14 probe",
+   "seen": 0.926,
+   "unseen": 0.611,
+   "unseen_auc": 0.78,
+   "params_m": 304.0
+  },
+  {
+   "run": "M6 Dual-branch (ours)",
+   "seen": 0.936,
+   "unseen": 0.477,
+   "unseen_auc": 0.703,
+   "params_m": 4.8
+  },
+  {
+   "run": "M5 CLIP, 3 training generators",
+   "seen": 0.883,
+   "unseen": 0.832,
+   "unseen_auc": 0.926,
+   "params_m": 304.0
+  }
+ ],
+ "per_generator_best": [
+  {
+   "generator": "BigGAN",
+   "seen": true,
+   "detected": 0.996,
+   "auc": 0.996
+  },
+  {
+   "generator": "SD 1.5",
+   "seen": true,
+   "detected": 0.841,
+   "auc": 0.943
+  },
+  {
+   "generator": "ADM",
+   "seen": true,
+   "detected": 0.772,
+   "auc": 0.922
+  },
+  {
+   "generator": "GLIDE",
+   "seen": false,
+   "detected": 0.955,
+   "auc": 0.974
+  },
+  {
+   "generator": "VQDM",
+   "seen": false,
+   "detected": 0.896,
+   "auc": 0.959
+  },
+  {
+   "generator": "Wukong",
+   "seen": false,
+   "detected": 0.763,
+   "auc": 0.923
+  },
+  {
+   "generator": "Midjourney",
+   "seen": false,
+   "detected": 0.566,
+   "auc": 0.848
+  }
+ ],
+ "real_photos_correct": 0.896,
+ "robustness": {
+  "jpeg": [
+   [
+    100,
+    0.862
+   ],
+   [
+    90,
+    0.827
+   ],
+   [
+    75,
+    0.817
+   ],
+   [
+    60,
+    0.778
+   ],
+   [
+    50,
+    0.758
+   ],
+   [
+    30,
+    0.677
+   ]
+  ],
+  "downscale": [
+   [
+    1.0,
+    0.862
+   ],
+   [
+    0.75,
+    0.852
+   ],
+   [
+    0.5,
+    0.772
+   ],
+   [
+    0.25,
+    0.523
+   ]
+  ],
+  "blur": [
+   [
+    0.0,
+    0.862
+   ],
+   [
+    1.0,
+    0.812
+   ],
+   [
+    2.0,
+    0.645
+   ],
+   [
+    3.0,
+    0.592
+   ]
+  ],
+  "noise": [
+   [
+    0.0,
+    0.862
+   ],
+   [
+    0.02,
+    0.768
+   ],
+   [
+    0.05,
+    0.725
+   ],
+   [
+    0.1,
+    0.702
+   ]
+  ]
+ },
+ "experiments": {
+  "learning_rate": [
+   [
+    "0.01",
+    0.886,
+    0.549
+   ],
+   [
+    "0.001",
+    0.968,
+    0.609
+   ],
+   [
+    "0.0001",
+    0.858,
+    0.615
+   ],
+   [
+    "0.00001",
+    0.646,
+    0.535
+   ]
+  ],
+  "training_generators": [
+   [
+    "SD 1.5 only",
+    0.922,
+    0.621
+   ],
+   [
+    "SD 1.5 + BigGAN + ADM",
+    0.917,
+    0.761
+   ]
+  ]
+ }
+}

@@ -41,8 +41,8 @@ def check_c2pa(data: bytes) -> dict:
     try:
         reader = c2pa.Reader(io.BytesIO(data))
         manifest_json = reader.json()
-    except Exception as e:
-        return {"present": False, "ai_generated": None, "detail": f"no C2PA manifest ({type(e).__name__})"}
+    except Exception:  # no manifest, or an unreadable one
+        return {"present": False, "ai_generated": None, "detail": "none found"}
     try:
         store = json.loads(manifest_json)
     except Exception:
@@ -52,7 +52,7 @@ def check_c2pa(data: bytes) -> dict:
     ai = any(t in text for t in AI_SOURCE_TYPES) or bool(_find_hints(text))
     issuer = (active.get("signature_info") or {}).get("issuer") or active.get("claim_generator", "")
     return {"present": True, "ai_generated": ai, "issuer": issuer,
-            "detail": "C2PA manifest says AI-generated" if ai else "C2PA manifest present, no AI claim"}
+            "detail": "present, says AI-generated" if ai else "present, no AI claim"}
 
 
 def check_metadata(data: bytes) -> dict:
@@ -82,7 +82,7 @@ def check_metadata(data: bytes) -> dict:
         found += _find_hints(xmp.group(0).decode("utf-8", "ignore"))
     found = sorted(set(found))
     return {"ai_hints": found, "fields": fields,
-            "detail": ("metadata mentions: " + ", ".join(found)) if found else "no AI hints in metadata"}
+            "detail": ("mentions " + ", ".join(found)) if found else "none found"}
 
 
 def provenance_check(data: bytes) -> dict:
@@ -95,5 +95,5 @@ def provenance_check(data: bytes) -> dict:
     elif c.get("present"):
         verdict = "Has content credentials, no AI claim"
     else:
-        verdict = "No provenance data - relying on the pixel model"
+        verdict = "Nothing about its origin; the verdict relies on the pixels"
     return {"verdict": verdict, "c2pa": c, "metadata": m}
