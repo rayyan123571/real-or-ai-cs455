@@ -29,17 +29,21 @@ def explain(model, img: Image.Image, img_size: int = config.IMG_SIZE, target_cla
 
     device = next(model.parameters()).device
     tf = build_eval_transform(img_size, model.norm_mean, model.norm_std)
-    x = tf(img.convert("RGB")).unsqueeze(0).to(device)
+    dtype = next(model.parameters()).dtype
+    x = tf(img.convert("RGB")).unsqueeze(0).to(device, dtype=dtype)
     x.requires_grad_(True)  # needed when the backbone is frozen (CLIP probe)
 
     layer, reshape = gradcam_layer(model)
+    if dtype != torch.float32:  # numpy has no bfloat16: hand Grad-CAM float32 maps
+        base = reshape
+        reshape = (lambda t: base(t).float()) if base else (lambda t: t.float())
     was_training = model.training
     model.eval()
     with GradCAM(model=model, target_layers=[layer], reshape_transform=reshape) as cam:
         heat = cam(input_tensor=x, targets=[ClassifierOutputTarget(target_class)])[0]
     model.train(was_training)
 
-    rgb = denormalize(x[0], model.norm_mean, model.norm_std).astype(np.float32)
+    rgb = denormalize(x[0].float(), model.norm_mean, model.norm_std).astype(np.float32)
     overlay = show_cam_on_image(rgb, heat, use_rgb=True, image_weight=1 - alpha)
     return Image.fromarray(overlay), heat
 

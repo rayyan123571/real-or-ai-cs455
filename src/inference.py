@@ -65,15 +65,28 @@ def download_models(model_dir, repo_id: str) -> list:
     return got
 
 
+def _release_memory():
+    """Give freed memory back to the OS (glibc keeps it otherwise), so the
+    process size drops after loading/quantising a big checkpoint."""
+    import ctypes
+    import gc
+
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
 class Predictor:
     """
     Loads trained checkpoints from model_dir (*.pt). If $MODEL_REPO is set
     and the folder is empty, they are first downloaded from that Hugging Face
     model repo.
 
-    Models are loaded lazily and only ONE is kept in memory at a time
-    (MAX_LOADED_MODELS, default 1), so the 1.2 GB CLIP model fits on small
-    free servers. Switching models in the app reloads from disk (~10 s).
+    Models are loaded lazily, at most MAX_LOADED_MODELS (default 2) stay in
+    memory, and on CPU the 1.2 GB CLIP model is int8-quantised to ~0.6 GB, so
+    the app fits on small free servers.
     """
 
     def __init__(self, model_dir=None, device=None, model_repo=None, max_loaded=None):
@@ -82,7 +95,7 @@ class Predictor:
         repo = model_repo or os.environ.get("MODEL_REPO")
         if repo and not list(self.model_dir.glob("*.pt")):
             download_models(self.model_dir, repo)
-        self.max_loaded = int(max_loaded or os.environ.get("MAX_LOADED_MODELS", 1))
+        self.max_loaded = int(max_loaded or os.environ.get("MAX_LOADED_MODELS", 2))
         self.models, self.meta = {}, {}
         for ckpt in sorted(self.model_dir.glob("*.pt")):
             try:
@@ -119,10 +132,20 @@ class Predictor:
         if name not in self.models:
             while len(self.models) >= self.max_loaded:  # free memory first
                 self.models.pop(next(iter(self.models)))
-                import gc
-                gc.collect()
-            self.models[name], _ = load_checkpoint(self.meta[name]["file"], self.device)
+                _release_memory()
+            self.models[name], _ = load_checkpoint(self.meta[name]["file"], self.device,
+                                                   quantize=self._quantize(self.meta[name]["file"]))
+            _release_memory()
         return name, self.models[name], self.meta[name]
+
+    def _quantize(self, path) -> bool:
+        """MODEL_QUANTIZE=auto (default) | on | off. auto: big models
+        (> 300 MB, i.e. CLIP ViT-L) are int8-quantised when running on CPU,
+        which keeps the app inside free-hosting memory limits."""
+        mode = os.environ.get("MODEL_QUANTIZE", "auto").lower()
+        if mode in ("on", "1", "true"):
+            return True
+        return mode == "auto" and self.device.type == "cpu" and Path(path).stat().st_size > 300e6
 
     @torch.no_grad()
     def prob_ai(self, img: Image.Image, model_name=None) -> float:
@@ -154,8 +177,18 @@ class Predictor:
             out["provenance"] = provenance_check(bytes(raw))
         if explain:
             from .gradcam import explain as gradcam
-            overlay, _ = gradcam(model, img, meta["img_size"])
-            out["heatmap_png_base64"] = pil_to_b64(overlay)
+            cam_name, cam_model, cam_meta = name, model, meta
+            if getattr(model, "quantized", False):
+                # int8 layers have no gradients -> explain with a full-precision model
+                other = [n for n in self.available if n != name]
+                if other:
+                    cam_name, cam_model, cam_meta = self._get(other[0])
+                else:
+                    cam_model = None
+            if cam_model is not None:
+                overlay, _ = gradcam(cam_model, img, cam_meta["img_size"])
+                out["heatmap_png_base64"] = pil_to_b64(overlay)
+                out["heatmap_model"] = cam_name
         return out
 
     def compare(self, data_or_img) -> list:

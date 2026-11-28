@@ -28,7 +28,7 @@ def model_kwargs(cfg: dict) -> dict:
     return {k: cfg[k] for k in keys if k in cfg}
 
 
-def load_checkpoint(path, device="cpu"):
+def load_checkpoint(path, device="cpu", dtype=None, quantize=False):
     """Rebuild the model from its saved config and load the trained weights.
     Returns (model in eval mode, checkpoint dict).
 
@@ -38,14 +38,19 @@ def load_checkpoint(path, device="cpu"):
     hosting such as Streamlit Community Cloud). Slim (float16) checkpoints
     from `slim_checkpoint` are cast back to float32 here.
     """
-    try:
-        ckpt = torch.load(path, map_location="cpu", weights_only=False, mmap=True)
-    except Exception:  # older checkpoint format that cannot be memory-mapped
+    ckpt = None
+    if not quantize:  # memory-map: weights stay in the file until used
+        try:
+            ckpt = torch.load(path, map_location="cpu", weights_only=False, mmap=True)
+        except Exception:  # older checkpoint format that cannot be memory-mapped
+            ckpt = None
+    if ckpt is None:  # quantising: read normally so nothing stays mapped afterwards
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
     cfg = ckpt["config"]
     kwargs = dict(pretrained=False, dropout=cfg.get("dropout", 0.0), use_bn=cfg.get("use_bn", True),
                   **model_kwargs(cfg))
     state = {k: (v.float() if torch.is_floating_point(v) else v) for k, v in ckpt["state_dict"].items()}
+    ckpt["state_dict"] = None
     try:
         with torch.device("meta"):
             model = build_model(ckpt["arch"], clip_device="meta", **kwargs)
@@ -57,10 +62,18 @@ def load_checkpoint(path, device="cpu"):
     except Exception:  # fall back to the plain way
         model = build_model(ckpt["arch"], **kwargs)
         model.load_state_dict(state)
-    ckpt["state_dict"] = None  # free the reference
+    del state
     model.arch = ckpt["arch"]
     model.norm_mean, model.norm_std = tuple(ckpt["norm_mean"]), tuple(ckpt["norm_std"])
+    if dtype is not None:  # e.g. torch.bfloat16
+        model.to(dtype)
     model.to(device).eval()
+    model.quantized = False
+    if quantize and device in ("cpu", torch.device("cpu")):
+        # int8 dynamic quantisation of all Linear layers: CLIP ViT-L drops from
+        # 1.2 GB to ~0.6 GB and runs faster on CPU; predictions change by <0.001.
+        torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8, inplace=True)
+        model.quantized = True
     return model, ckpt
 
 

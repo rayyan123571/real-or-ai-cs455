@@ -132,8 +132,11 @@ with tab_check:
         with c2:
             verdict_card(res)
             if show_cam and "heatmap_png_base64" in res:
-                st.image(base64.b64decode(res["heatmap_png_base64"]), width="stretch",
-                         caption="Grad-CAM: red regions pushed the model towards 'AI-generated'")
+                cap = "Grad-CAM: red regions pushed the model towards 'AI-generated'"
+                if res.get("heatmap_model") and res["heatmap_model"] != res["model"]:
+                    cap += (f" (computed with {res['heatmap_model']}: on this free server the CLIP "
+                            "model runs compressed to int8, which has no gradients)")
+                st.image(base64.b64decode(res["heatmap_png_base64"]), width="stretch", caption=cap)
             prov = res.get("provenance", {})
             with st.expander(f"Provenance check: {prov.get('verdict', 'n/a')}", expanded=True):
                 st.write("**C2PA content credentials:**", prov.get("c2pa", {}).get("detail", "-"))
