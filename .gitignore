@@ -1,0 +1,10 @@
+data/
+outputs/
+models/*.pt
+!models/.gitkeep
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+*.pyc
+.env
+kaggle.json

@@ -1,0 +1,15 @@
+# Used by Streamlit Community Cloud (it reads the requirements file next to the
+# app first). CPU-only PyTorch wheels for Python 3.12 -> choose Python 3.12 in
+# the app's "Advanced settings" when deploying.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.5.1%2Bcpu-cp312-cp312-linux_x86_64.whl
+torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.20.1%2Bcpu-cp312-cp312-linux_x86_64.whl
+timm>=1.0
+open_clip_torch>=2.24
+huggingface_hub>=0.23
+Pillow>=10.0
+numpy>=1.26,<2.3
+pandas>=2.0
+grad-cam>=1.5
+streamlit>=1.46
+requests>=2.31
+c2pa-python>=0.10

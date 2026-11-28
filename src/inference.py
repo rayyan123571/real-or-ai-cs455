@@ -1,0 +1,173 @@
+"""
+Inference wrapper shared by the FastAPI service and the Streamlit app.
+
+    from src.inference import Predictor
+    pred = Predictor("models")          # loads every *.pt in the folder
+    pred.predict(open("photo.jpg", "rb").read(), explain=True)
+"""
+
+import base64
+import io
+import os
+import time
+from pathlib import Path
+
+import torch
+from PIL import Image
+
+from . import config
+from .checkpoint import load_checkpoint
+from .transforms import build_eval_transform, perturb
+from .utils import get_device
+
+MAX_PIXELS = 40_000_000  # refuse absurdly large images (decompression bombs)
+
+
+def verdict_from_prob(p: float, low: float = 0.35, high: float = 0.65) -> str:
+    if p >= high:
+        return "AI-generated"
+    if p <= low:
+        return "Real"
+    return "Uncertain"
+
+
+def load_image(data: bytes) -> Image.Image:
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    img = Image.open(io.BytesIO(data))
+    img.load()
+    if img.mode in ("RGBA", "LA", "P"):
+        bg = Image.new("RGB", img.size, (255, 255, 255))
+        rgba = img.convert("RGBA")
+        bg.paste(rgba, mask=rgba.split()[-1])
+        return bg
+    return img.convert("RGB")
+
+
+def pil_to_b64(img: Image.Image, fmt="PNG") -> str:
+    buf = io.BytesIO()
+    img.save(buf, format=fmt)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def download_models(model_dir, repo_id: str) -> list:
+    """Fetch *.pt checkpoints from a Hugging Face *model* repo (free hosting
+    for large files) into model_dir, skipping files that are already there."""
+    from huggingface_hub import hf_hub_download, list_repo_files
+
+    model_dir = Path(model_dir)
+    model_dir.mkdir(parents=True, exist_ok=True)
+    got = []
+    for f in list_repo_files(repo_id):
+        if f.endswith(".pt"):
+            if not (model_dir / Path(f).name).exists():
+                hf_hub_download(repo_id, f, local_dir=model_dir)
+            got.append(f)
+    return got
+
+
+class Predictor:
+    """
+    Loads trained checkpoints from model_dir (*.pt). If $MODEL_REPO is set
+    and the folder is empty, they are first downloaded from that Hugging Face
+    model repo.
+
+    Models are loaded lazily and only ONE is kept in memory at a time
+    (MAX_LOADED_MODELS, default 1), so the 1.2 GB CLIP model fits on small
+    free servers. Switching models in the app reloads from disk (~10 s).
+    """
+
+    def __init__(self, model_dir=None, device=None, model_repo=None, max_loaded=None):
+        self.model_dir = Path(model_dir or os.environ.get("MODEL_DIR", config.MODEL_DIR))
+        self.device = torch.device(device) if device else get_device()
+        repo = model_repo or os.environ.get("MODEL_REPO")
+        if repo and not list(self.model_dir.glob("*.pt")):
+            download_models(self.model_dir, repo)
+        self.max_loaded = int(max_loaded or os.environ.get("MAX_LOADED_MODELS", 1))
+        self.models, self.meta = {}, {}
+        for ckpt in sorted(self.model_dir.glob("*.pt")):
+            try:
+                info = torch.load(ckpt, map_location="cpu", weights_only=False, mmap=True)
+            except Exception:
+                info = torch.load(ckpt, map_location="cpu", weights_only=False)
+            name = ckpt.stem
+            self.meta[name] = {
+                "arch": info["arch"],
+                "img_size": info["config"].get("img_size", config.IMG_SIZE),
+                "epoch": info.get("epoch"),
+                "val_metrics": info.get("metrics", {}),
+                "train_generators": info["config"].get("train_generators", config.DEFAULT_TRAIN_GENERATORS),
+                "file": str(ckpt),
+            }
+            del info
+        names = list(self.meta)
+        # prefer the CLIP model (best on unseen generators) as default
+        pref = os.environ.get("DEFAULT_MODEL") or next((n for n in names if "clip" in n), None)
+        self.default = pref if pref in self.meta else (names[0] if names else None)
+
+    @property
+    def available(self):
+        return list(self.meta)
+
+    def _get(self, name):
+        if not self.meta:
+            raise RuntimeError(f"No model checkpoints found in {self.model_dir}. "
+                               "Copy a trained best.pt there (e.g. models/resnet50.pt).")
+        name = name or self.default
+        if name not in self.meta:
+            raise KeyError(f"Unknown model '{name}'. Available: {self.available}")
+        if name not in self.models:
+            while len(self.models) >= self.max_loaded:  # free memory first
+                self.models.pop(next(iter(self.models)))
+                import gc
+                gc.collect()
+            self.models[name], _ = load_checkpoint(self.meta[name]["file"], self.device)
+        return name, self.models[name], self.meta[name]
+
+    @torch.no_grad()
+    def prob_ai(self, img: Image.Image, model_name=None) -> float:
+        _, model, meta = self._get(model_name)
+        tf = build_eval_transform(meta["img_size"], model.norm_mean, model.norm_std)
+        x = tf(img).unsqueeze(0).to(self.device)
+        return float(torch.softmax(model(x).float(), 1)[0, 1])
+
+    def predict(self, data_or_img, model_name=None, explain=False, provenance=True) -> dict:
+        """Full prediction for one image (bytes or PIL)."""
+        raw = data_or_img if isinstance(data_or_img, (bytes, bytearray)) else None
+        img = load_image(raw) if raw is not None else data_or_img.convert("RGB")
+        name, model, meta = self._get(model_name)
+        t = time.perf_counter()
+        p = self.prob_ai(img, name)
+        ms = (time.perf_counter() - t) * 1000
+        out = {
+            "model": name,
+            "arch": meta["arch"],
+            "label": verdict_from_prob(p),
+            "prob_ai": round(p, 4),
+            "prob_real": round(1 - p, 4),
+            "confidence": round(max(p, 1 - p), 4),
+            "inference_ms": round(ms, 1),
+            "image_size": list(img.size),
+        }
+        if provenance and raw is not None:
+            from .provenance import provenance_check
+            out["provenance"] = provenance_check(bytes(raw))
+        if explain:
+            from .gradcam import explain as gradcam
+            overlay, _ = gradcam(model, img, meta["img_size"])
+            out["heatmap_png_base64"] = pil_to_b64(overlay)
+        return out
+
+    def compare(self, data_or_img) -> list:
+        """Same image through every loaded model."""
+        img = load_image(data_or_img) if isinstance(data_or_img, (bytes, bytearray)) else data_or_img
+        rows = []
+        for n in self.available:
+            p = self.prob_ai(img, n)
+            rows.append({"model": n, "arch": self.meta[n]["arch"], "prob_ai": round(p, 4),
+                         "label": verdict_from_prob(p)})
+        return rows
+
+    def robustness(self, img: Image.Image, kind: str, levels, model_name=None) -> list:
+        """How the AI-probability changes when this image is degraded."""
+        return [{"kind": kind, "level": lv, "prob_ai": round(self.prob_ai(perturb(img, kind, lv), model_name), 4)}
+                for lv in levels]

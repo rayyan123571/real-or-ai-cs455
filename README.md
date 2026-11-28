@@ -1,0 +1,182 @@
+# Real or AI? — Robust & Explainable Detection of AI-Generated Images
+
+**CS455 Deep Learning · Fall 2026 · Air University Multan Campus**
+
+A deep-learning system that decides whether an image is a **real photograph** or **AI-generated**,
+explains its decision with **Grad-CAM**, checks **C2PA content credentials**, and is served as a
+**REST API (FastAPI)** and a **web app (Streamlit)** deployable to Hugging Face Spaces.
+
+The project goes beyond "train a classifier" on three points taken from recent research:
+
+| Research gap | What this project does |
+|---|---|
+| **Dataset bias** – in GenImage, real photos are JPEG and AI images are PNG with fixed sizes, so detectors learn the file format instead of AI artifacts ([Fake or JPEG?, arXiv 2403.17608](https://arxiv.org/abs/2403.17608)) | Measures the bias with a *metadata-only shortcut test*, removes it (AI images → JPEG q96 like ImageNet, identical resize/crop for both classes) and runs a with/without ablation |
+| **Generalisation** – detectors score ~99 % on the generator they were trained on and collapse on others ([GenImage, NeurIPS 2023](https://arxiv.org/abs/2306.08571)) | Cross-generator protocol: train on Stable Diffusion only (or 3 generators), report accuracy on every *unseen* generator |
+| **Robustness & explainability** – real images are re-compressed, resized and blurred by social media; most detectors are black boxes | Robustness curves (JPEG / downscale / blur / noise), Grad-CAM for every architecture, provenance check |
+
+---
+
+## 1. Project structure
+
+```
+RealOrAI-CS455/
+├── src/
+│   ├── config.py         labels, generators, default hyper-parameters, robustness levels
+│   ├── data_prep.py      download (Tiny-GenImage, CIFAKE, GenImage folders), EDA, shortcut test, splits
+│   ├── transforms.py     bias fix, augmentation, robustness perturbations
+│   ├── dataset.py        PyTorch Dataset / DataLoaders from a manifest CSV
+│   ├── models.py         M1–M6 architectures + Grad-CAM target layers
+│   ├── train.py          training engine (AMP, schedulers, early stopping, checkpoints, curves)
+│   ├── experiments.py    experiment suites (lr, optimizer, batch size, regularisation, BN, augmentation, bias fix, generators, scheduler)
+│   ├── tune.py           Optuna hyper-parameter search
+│   ├── evaluate.py       metrics, per-generator table, ROC, confusion matrices, robustness, speed, model comparison
+│   ├── gradcam.py        Grad-CAM overlays and galleries
+│   ├── provenance.py     C2PA + metadata check
+│   ├── inference.py      Predictor used by the API and the web app
+│   ├── checkpoint.py     save / load trained models
+│   └── colab.py          Google Colab + Drive helpers
+├── app/
+│   ├── api.py            FastAPI service
+│   └── streamlit_app.py  web app
+├── notebooks/            01 data & EDA · 02 training · 03 evaluation · 04 deployment (Google Colab)
+├── deploy/prepare_space.py   builds Hugging Face Space folders
+├── tests/                end-to-end tests (pytest, CPU, ~30 s)
+├── scripts/              toy-data generator, notebook builder
+├── models/               put trained checkpoints (*.pt) here for the app
+├── Dockerfile, docker-compose.yml
+└── requirements.txt / requirements-deploy.txt
+```
+
+## 2. Models
+
+| ID | Model | Idea | Trainable params |
+|---|---|---|---|
+| M1 | Custom CNN (`cnn`) | 4 VGG-style blocks, written from scratch; BN and dropout switchable | 1.2 M |
+| M2 | ResNet-50 (`resnet50`) | ImageNet-pretrained, fine-tuned (CNNSpot-style) | 23.5 M |
+| M3 | EfficientNet-B0 (`efficientnet_b0`) | light CNN, used for the experiment grid | 4.0 M |
+| M4 | ViT-B/16 (`vit_b16`), Swin-T (`swin_t`) | Vision Transformers | 86 M / 27.5 M |
+| M5 | CLIP ViT-L/14 + linear head (`clip_linear`) | frozen CLIP features (UnivFD, CVPR 2023) – best known cross-generator generaliser | 1.5 k |
+| M6 | Dual-branch (`dual_branch`) — **ours** | EfficientNet RGB branch + frequency branch (FFT spectrum + up-sampling residual, after NPR CVPR 2024), gated fusion | 4.8 M |
+
+## 3. Data
+
+| Dataset | Size | Use |
+|---|---|---|
+| [Tiny-GenImage](https://huggingface.co/datasets/TheKernel01/Tiny-GenImage) | 35,000 images (17,500 real ImageNet + 2,500 from each of ADM, BigGAN, GLIDE, Midjourney, SD v1.5, VQDM, Wukong), 8.4 GB | main dataset |
+| [CIFAKE](https://www.kaggle.com/datasets/birdy654/cifake-real-and-ai-generated-synthetic-images) | 120,000 images, 32×32 | optional second dataset |
+| [GenImage](https://github.com/GenImage-Dataset/GenImage) official folders | up to 2.68 M images | optional scale-up (`python -m src.data_prep folder --root ...`) |
+| Own test set | ~300 images | real phone photos + images from 2025-26 generators (`data/own_test/real`, `data/own_test/fake`) |
+
+> Tiny-GenImage contains no SD v1.4 files, so the "train on SD v1.4" protocol automatically uses
+> SD v1.5 (same architecture). Licence: CC BY-NC-SA 4.0 — academic, non-commercial use only.
+
+**Splits (cross-generator protocol)** — `train / val / test_in` (80/10/10) contain the training
+generator(s) plus an equal number of real photos; `test_cross` contains *only* generators never
+seen in training plus held-out real photos.
+
+## 4. Quick start on Google Colab (recommended)
+
+1. Upload this whole folder to Google Drive as `MyDrive/RealOrAI-CS455`.
+2. Open the notebooks from Drive with Google Colab, in order:
+
+| Notebook | Runtime | Produces |
+|---|---|---|
+| `01_data_and_eda.ipynb` | CPU | dataset on Drive, EDA figures, shortcut test, splits (Phase 1) |
+| `02_training.ipynb` | GPU | trained M1–M6, experiment suites, Optuna study |
+| `03_evaluation.ipynb` | GPU | metrics, per-generator, robustness, Grad-CAM, model comparison; copies the best models to `models/` |
+| `04_deployment.ipynb` | CPU | API test, Hugging Face Spaces deployment (PRO plan) |
+| `05_free_deployment.ipynb` | CPU | free deployment: models to Hugging Face, web app on Streamlit Cloud, public API demo |
+
+The first notebook downloads Tiny-GenImage once (~10 min) and keeps one archive on Drive; later
+sessions unpack it to Colab's local disk in 1–2 minutes.
+
+## 5. Command line (any machine)
+
+```bash
+pip install -r requirements.txt
+
+# data
+python -m src.data_prep tiny  --out data/tiny_genimage
+python -m src.data_prep eda   --manifest data/tiny_genimage/manifest.csv --out outputs/eda
+python -m src.data_prep split --manifest data/tiny_genimage/manifest.csv --train-generators SD14
+
+# training (split file from the previous step)
+python -m src.train --manifest data/tiny_genimage/manifest_split_SD14.csv --model resnet50 --epochs 10 --lr 1e-4
+python -m src.experiments --suite lr --manifest data/tiny_genimage/manifest.csv --epochs 5
+python -m src.tune --manifest data/tiny_genimage/manifest_split_SD14.csv --trials 20
+
+# evaluation
+python -m src.evaluate report --ckpt outputs/runs/<run>/best.pt --manifest outputs/runs/<run>/split.csv \
+       --out outputs/eval/<run> --extra own=data/own_test
+python -m src.evaluate compare --reports outputs/eval/* --out outputs/eval/_comparison
+```
+
+Every training run writes `best.pt`, `history.csv`, `curves.png`, `summary.json` and the exact `split.csv`.
+
+## 6. API
+
+```bash
+cp outputs/runs/<run>/best.pt models/resnet50.pt
+uvicorn app.api:app --port 8000          # docs: http://localhost:8000/docs
+```
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/health` | status, loaded models, device |
+| GET | `/models` | metadata of each checkpoint |
+| POST | `/predict?model=&explain=true` | image → `label` (Real / AI-generated / Uncertain), `prob_ai`, `prob_real`, `confidence`, `inference_ms`, `provenance`, optional Grad-CAM PNG (base64) |
+| POST | `/predict/batch` | up to 32 images |
+| POST | `/compare` | one image through every loaded model |
+| POST | `/robustness?kind=jpeg` | AI-probability as the image is degraded |
+
+```bash
+curl -X POST "http://localhost:8000/predict?explain=false" -F "file=@photo.jpg;type=image/jpeg"
+```
+
+Uploads are limited to 10 MB and image types; non-images return 400/415; no model loaded returns 503.
+
+## 7. Web app
+
+```bash
+streamlit run app/streamlit_app.py
+```
+Tabs: **Check an image** (upload or URL → verdict, probabilities, Grad-CAM, provenance) ·
+**Robustness tester** (JPEG / downscale / blur / noise sliders, live re-prediction) ·
+**Compare models** · **Batch check** (CSV download) · **How it works**.
+
+## 8. Deployment
+
+* **Docker:** `docker compose up --build` → API on :8000, web app on :8501 (mounts `./models`).
+* **Free hosting (used for this project, notebook 05):** checkpoints in a free Hugging Face *model*
+  repo; web app on **Streamlit Community Cloud** (`app/streamlit_app.py`, `app/requirements.txt`,
+  Python 3.12) which downloads the models on first start; live API demo through a Cloudflare tunnel.
+  The app keeps one model in memory at a time and memory-maps checkpoints, so CLIP ViT-L fits in
+  ~2 GB RAM.
+* **Hugging Face Spaces (needs a PRO plan for Docker apps):** `python deploy/prepare_space.py
+  --models models/*.pt` builds `deploy/space_web` and `deploy/space_api`; notebook 04 uploads them.
+
+## 9. Tests
+
+```bash
+python scripts/make_synthetic_data.py   # optional toy data
+pytest -q                               # 20 tests: data, bias fix, all 7 models, Grad-CAM, training,
+                                        # evaluation, Optuna, provenance, API
+```
+The toy dataset is only for testing the code paths — never for reported results.
+
+## 10. Limitations
+
+* Accuracy drops on generators the model never saw, especially 2025-26 commercial models.
+* Partly edited (inpainted) photos are out of scope.
+* Metadata/C2PA signals are easily stripped; their absence proves nothing.
+
+## References
+
+1. Zhu et al., *GenImage: A Million-Scale Benchmark for Detecting AI-Generated Image*, NeurIPS 2023.
+2. Grommelt et al., *Fake or JPEG? Revealing Common Biases in Generated Image Detection Datasets*, arXiv 2403.17608.
+3. Ojha, Li, Lee, *Towards Universal Fake Image Detectors that Generalize Across Generative Models* (UnivFD), CVPR 2023.
+4. Tan et al., *Rethinking the Up-Sampling Operations in CNN-based Generative Network for Generalizable Deepfake Detection* (NPR), CVPR 2024.
+5. Wang et al., *CNN-generated images are surprisingly easy to spot... for now* (CNNSpot), CVPR 2020.
+6. Yan et al., *A Sanity Check for AI-generated Image Detection* (AIDE / Chameleon), ICLR 2025.
+7. Bird & Lotfi, *CIFAKE: Image Classification and Explainable Identification of AI-Generated Synthetic Images*, IEEE Access 2024.
+8. Selvaraju et al., *Grad-CAM*, ICCV 2017.

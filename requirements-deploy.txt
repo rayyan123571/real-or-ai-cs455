@@ -1,0 +1,15 @@
+# Minimal CPU inference environment for the API / web app (Docker, HF Spaces).
+# torch + torchvision are installed from the CPU wheel index in the Dockerfile.
+timm>=1.0
+open_clip_torch>=2.24
+Pillow>=10.0
+numpy>=1.26
+pandas>=2.0
+grad-cam>=1.5
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+streamlit>=1.46
+requests>=2.31
+c2pa-python>=0.10
+huggingface_hub>=0.23

@@ -1,0 +1,7 @@
+data/
+outputs/
+notebooks/
+tests/
+.git
+__pycache__
+*.ipynb

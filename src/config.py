@@ -1,0 +1,90 @@
+"""
+Project-wide constants and default settings.
+
+Label convention used everywhere in this project:
+    0 = REAL (camera photo)
+    1 = AI   (AI-generated / synthetic)
+"""
+
+import os
+from pathlib import Path
+
+# ---------------------------------------------------------------- paths
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = PROJECT_ROOT / "data"
+OUTPUT_DIR = PROJECT_ROOT / "outputs"
+MODEL_DIR = PROJECT_ROOT / "models"
+
+# ---------------------------------------------------------------- labels
+CLASS_NAMES = ["Real", "AI-generated"]
+REAL, AI = 0, 1
+
+# GenImage generators (names as used in Tiny-GenImage / our manifests).
+# "Real" is used as the generator name of real photos.
+GENERATORS = ["ADM", "BigGAN", "GLIDE", "Midjourney", "SD14", "SD15", "VQDM", "Wukong"]
+
+# Native output size of each GenImage generator (from the GenImage paper /
+# "Fake or JPEG?" analysis). Real ImageNet photos are JPEGs of mixed sizes.
+GENERATOR_NATIVE_SIZE = {
+    "BigGAN": 128,
+    "ADM": 256,
+    "GLIDE": 256,
+    "VQDM": 256,
+    "SD14": 512,
+    "SD15": 512,
+    "Wukong": 512,
+    "Midjourney": 1024,
+}
+
+# Official GenImage protocol: train on SD v1.4, test on all generators.
+DEFAULT_TRAIN_GENERATORS = ["SD14"]
+# Alternative protocol: mix a GAN + two diffusion models for training,
+# keep the other five generators completely unseen.
+MIXED_TRAIN_GENERATORS = ["SD14", "BigGAN", "ADM"]
+
+# ---------------------------------------------------------------- images
+IMG_SIZE = 224
+RESIZE_SIZE = 256  # shorter side is resized to this before cropping
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
+CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
+
+# ImageNet photos are mostly JPEG quality ~96; used by the bias fix to
+# compress AI images the same way (see "Fake or JPEG?", arXiv 2403.17608).
+REAL_JPEG_QUALITY = 96
+
+# ---------------------------------------------------------------- training
+SEED = 42
+
+DEFAULT_TRAIN_CONFIG = {
+    "model": "resnet50",
+    "pretrained": True,
+    "img_size": IMG_SIZE,
+    "epochs": 10,
+    "batch_size": 64,
+    "optimizer": "adamw",       # sgd | adam | adamw
+    "lr": 1e-4,
+    "weight_decay": 1e-4,
+    "momentum": 0.9,            # only for sgd
+    "scheduler": "cosine",      # cosine | step | plateau | none
+    "warmup_epochs": 1,
+    "dropout": 0.2,
+    "use_bn": True,             # only affects the custom CNN
+    "label_smoothing": 0.0,
+    "augment": "strong",        # none | basic | strong
+    "bias_fix": True,           # JPEG + size alignment between classes
+    "amp": True,                # mixed precision on GPU
+    "early_stopping_patience": 4,
+    "num_workers": min(8, os.cpu_count() or 2),  # Colab: 2 (standard) to 8 (high-RAM)
+    "freeze_backbone": False,   # True = linear probe on top of a frozen backbone
+    "seed": SEED,
+}
+
+# Robustness test levels (Phase 2 evaluation)
+ROBUSTNESS_LEVELS = {
+    "jpeg": [100, 90, 75, 60, 50, 30],
+    "downscale": [1.0, 0.75, 0.5, 0.25],
+    "blur": [0.0, 1.0, 2.0, 3.0],
+    "noise": [0.0, 0.02, 0.05, 0.1],
+}
