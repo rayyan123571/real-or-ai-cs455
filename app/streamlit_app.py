@@ -88,8 +88,15 @@ if not pred.available:
 model_name = st.sidebar.selectbox("Model", pred.available, index=pred.available.index(pred.default),
                                   format_func=lambda n: f"{n} ({pred.meta[n]['arch']})")
 meta = pred.meta[model_name]
-st.sidebar.markdown(f"**Trained on:** {', '.join(meta['train_generators'])}  \n"
-                    f"**Validation AUC:** {meta['val_metrics'].get('auc', float('nan')):.3f}")
+MODEL_NOTES = {  # what the shipped checkpoints are (see the project report)
+    "clip_vitl14": "CLIP ViT-L/14 + linear head, trained on SD 1.5 + BigGAN + ADM "
+                   "(83% accuracy on 4 generators it never saw)",
+    "efficientnet_b0": "EfficientNet-B0, trained on SD 1.5 only (fast, weaker on new generators)",
+}
+gens = meta.get("train_generators")
+info = MODEL_NOTES.get(model_name) or (f"Trained on: {', '.join(gens)}" if gens else meta["arch"])
+st.sidebar.caption(info)
+st.sidebar.markdown(f"**Validation AUC:** {meta['val_metrics'].get('auc', float('nan')):.3f}")
 show_cam = st.sidebar.checkbox("Show Grad-CAM heatmap", value=True)
 st.sidebar.markdown("---")
 st.sidebar.caption("Verdict bands: P(AI) ≥ 0.65 → AI-generated, ≤ 0.35 → Real, otherwise Uncertain.")

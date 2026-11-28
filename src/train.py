@@ -160,6 +160,8 @@ def train(cfg: dict, manifest, out_dir="outputs/runs", run_name: str | None = No
     model.to(device)
     manifest = _ensure_split(manifest, cfg, run_dir)
     loaders = build_loaders(manifest, cfg, model.norm_mean, model.norm_std)
+    tr_df = manifest[manifest.split == "train"]
+    trained_on = sorted(tr_df[tr_df.label == config.AI].generator.unique().tolist())
     if "train" not in loaders or "val" not in loaders:
         raise ValueError("Manifest needs 'train' and 'val' splits")
 
@@ -208,7 +210,7 @@ def train(cfg: dict, manifest, out_dir="outputs/runs", run_name: str | None = No
         score = (round(auc, 4), round(va["acc"], 4), -va["loss"])
         if score > best_score:
             best_score, best_epoch, bad_epochs = score, epoch, 0
-            save_checkpoint(run_dir / "best.pt", model, cfg, epoch, va)
+            save_checkpoint(run_dir / "best.pt", model, {**cfg, "trained_on": trained_on}, epoch, va)
         else:
             bad_epochs += 1
         if on_epoch_end is not None:
@@ -255,7 +257,7 @@ def train(cfg: dict, manifest, out_dir="outputs/runs", run_name: str | None = No
 
 def _same_config(a: dict, b: dict) -> bool:
     """Configs equal on everything that changes the result (worker count does not)."""
-    ignore = {"num_workers", "max_eval_images"}
+    ignore = {"num_workers", "max_eval_images", "trained_on"}
     norm = lambda d: {k: (list(v) if isinstance(v, tuple) else v) for k, v in d.items() if k not in ignore}
     return norm(a) == norm(b)
 

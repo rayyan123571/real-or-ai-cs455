@@ -95,7 +95,8 @@ class Predictor:
                 "img_size": info["config"].get("img_size", config.IMG_SIZE),
                 "epoch": info.get("epoch"),
                 "val_metrics": info.get("metrics", {}),
-                "train_generators": info["config"].get("train_generators", config.DEFAULT_TRAIN_GENERATORS),
+                # generators the model saw in training (stored by train.py; may be absent in old checkpoints)
+                "train_generators": info["config"].get("trained_on") or info["config"].get("train_generators"),
                 "file": str(ckpt),
             }
             del info
