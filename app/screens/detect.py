@@ -285,7 +285,8 @@ def _compare(img: dict, res: dict):
 def _samples():
     st.markdown(ui.section_html("Samples", "Try a sample image",
                                 "Test images from the GenImage benchmark. \"Never seen\" means that generator was "
-                                "kept out of training. The portrait is one the detector gets wrong."),
+                                "kept out of training of our first models. The portrait fooled our first CLIP "
+                                "model; the 2025 detector catches it."),
                 unsafe_allow_html=True)
     for start in range(0, len(ui.EXAMPLES), 5):  # row by row, so keyboard order follows reading order
         cols = st.columns(5)

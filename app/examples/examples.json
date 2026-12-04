@@ -83,10 +83,10 @@
  {
   "file": "midjourney_portrait.png",
   "truth": "ai",
-  "source": "Midjourney: a hard case the model misses",
-  "label": "Midjourney, missed",
+  "source": "Midjourney: photorealistic portrait",
+  "label": "Midjourney portrait",
   "name": "Portrait",
-  "origin": "Midjourney, a known miss",
+  "origin": "Midjourney, photorealistic portrait",
   "button": "Check portrait image"
  }
 ]
