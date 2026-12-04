@@ -1,0 +1,286 @@
+{
+  "checkpoint": "/content/drive/MyDrive/RealOrAI-CS455/outputs/runs/M5_clip_linear_mixed/best.pt",
+  "model": "clip_linear",
+  "config": {
+    "model": "clip_linear",
+    "pretrained": true,
+    "img_size": 224,
+    "epochs": 8,
+    "batch_size": 64,
+    "optimizer": "adamw",
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "momentum": 0.9,
+    "scheduler": "cosine",
+    "warmup_epochs": 1,
+    "dropout": 0.2,
+    "use_bn": true,
+    "label_smoothing": 0.0,
+    "augment": "basic",
+    "bias_fix": true,
+    "amp": true,
+    "early_stopping_patience": 4,
+    "num_workers": 2,
+    "freeze_backbone": false,
+    "seed": 42,
+    "clip_arch": "ViT-L-14"
+  },
+  "train_generators": [
+    "ADM",
+    "BigGAN",
+    "SD15"
+  ],
+  "eval_bias_fix": true,
+  "sets": {
+    "test_in": {
+      "n": 1500,
+      "accuracy": 0.8833333333333333,
+      "balanced_accuracy": 0.8833333333333333,
+      "precision": 0.8922237380627558,
+      "recall_ai": 0.872,
+      "specificity_real": 0.8946666666666667,
+      "f1": 0.8819959541469993,
+      "roc_auc": 0.9523351111111111,
+      "avg_precision": 0.9464319511342987,
+      "confusion_matrix": [
+        [
+          671,
+          79
+        ],
+        [
+          96,
+          654
+        ]
+      ]
+    },
+    "test_cross": {
+      "n": 15833,
+      "accuracy": 0.8322490999810522,
+      "balanced_accuracy": 0.8455184553403052,
+      "precision": 0.9290722131339098,
+      "recall_ai": 0.7951,
+      "specificity_real": 0.8959369106806103,
+      "f1": 0.8568811294320509,
+      "roc_auc": 0.9263091890965197,
+      "avg_precision": 0.9488642588005918,
+      "confusion_matrix": [
+        [
+          5226,
+          607
+        ],
+        [
+          2049,
+          7951
+        ]
+      ]
+    }
+  },
+  "per_generator": [
+    {
+      "generator": "ADM",
+      "seen_in_training": true,
+      "n": 241,
+      "ai_acc": 0.7717842323651453,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.8337882121874336,
+      "auc": 0.9220679065844817
+    },
+    {
+      "generator": "BigGAN",
+      "seen_in_training": true,
+      "n": 258,
+      "ai_acc": 0.9961240310077519,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.945958111508737,
+      "auc": 0.9960236432342173
+    },
+    {
+      "generator": "GLIDE",
+      "seen_in_training": false,
+      "n": 2500,
+      "ai_acc": 0.9552,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.925496096004861,
+      "auc": 0.9740260063800699
+    },
+    {
+      "generator": "Midjourney",
+      "seen_in_training": false,
+      "n": 2500,
+      "ai_acc": 0.566,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.7308960960048609,
+      "auc": 0.8475643627525445
+    },
+    {
+      "generator": "SD15",
+      "seen_in_training": true,
+      "n": 251,
+      "ai_acc": 0.8406374501992032,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.8682148211044627,
+      "auc": 0.9434856654197429
+    },
+    {
+      "generator": "VQDM",
+      "seen_in_training": false,
+      "n": 2500,
+      "ai_acc": 0.8964,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.896096096004861,
+      "auc": 0.9592716694516179
+    },
+    {
+      "generator": "Wukong",
+      "seen_in_training": false,
+      "n": 2500,
+      "ai_acc": 0.7628,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.829296096004861,
+      "auc": 0.9230917514810877
+    },
+    {
+      "generator": "MEAN",
+      "seen_in_training": null,
+      "n": 10750,
+      "ai_acc": 0.8269922447960143,
+      "real_acc": 0.895792192009722,
+      "bal_acc": 0.8613922184028681,
+      "auc": 0.9379330007576803
+    }
+  ],
+  "robustness": [
+    {
+      "kind": "jpeg",
+      "level": 100.0,
+      "accuracy": 0.8616666666666667,
+      "roc_auc": 0.9368000000000001,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "jpeg",
+      "level": 90.0,
+      "accuracy": 0.8266666666666667,
+      "roc_auc": 0.9026277777777778,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "jpeg",
+      "level": 75.0,
+      "accuracy": 0.8166666666666667,
+      "roc_auc": 0.9026666666666667,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "jpeg",
+      "level": 60.0,
+      "accuracy": 0.7783333333333333,
+      "roc_auc": 0.8789166666666668,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "jpeg",
+      "level": 50.0,
+      "accuracy": 0.7583333333333333,
+      "roc_auc": 0.8564055555555554,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "jpeg",
+      "level": 30.0,
+      "accuracy": 0.6766666666666666,
+      "roc_auc": 0.8166777777777778,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "downscale",
+      "level": 1.0,
+      "accuracy": 0.8616666666666667,
+      "roc_auc": 0.9368000000000001,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "downscale",
+      "level": 0.75,
+      "accuracy": 0.8516666666666667,
+      "roc_auc": 0.9201833333333334,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "downscale",
+      "level": 0.5,
+      "accuracy": 0.7716666666666666,
+      "roc_auc": 0.8684777777777778,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "downscale",
+      "level": 0.25,
+      "accuracy": 0.5233333333333333,
+      "roc_auc": 0.7179055555555557,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "blur",
+      "level": 0.0,
+      "accuracy": 0.8616666666666667,
+      "roc_auc": 0.9368000000000001,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "blur",
+      "level": 1.0,
+      "accuracy": 0.8116666666666666,
+      "roc_auc": 0.8882222222222222,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "blur",
+      "level": 2.0,
+      "accuracy": 0.645,
+      "roc_auc": 0.7782222222222221,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "blur",
+      "level": 3.0,
+      "accuracy": 0.5916666666666667,
+      "roc_auc": 0.7162111111111111,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "noise",
+      "level": 0.0,
+      "accuracy": 0.8616666666666667,
+      "roc_auc": 0.9368000000000001,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "noise",
+      "level": 0.02,
+      "accuracy": 0.7683333333333333,
+      "roc_auc": 0.9068055555555556,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "noise",
+      "level": 0.05,
+      "accuracy": 0.725,
+      "roc_auc": 0.8684000000000001,
+      "model": "clip_linear"
+    },
+    {
+      "kind": "noise",
+      "level": 0.1,
+      "accuracy": 0.7016666666666667,
+      "roc_auc": 0.8095111111111111,
+      "model": "clip_linear"
+    }
+  ],
+  "efficiency": {
+    "ms_per_image": 60.45465683334138,
+    "device": "cuda",
+    "params_m": 303.967746,
+    "size_mb": 1159.5449295043945
+  }
+}

@@ -205,15 +205,15 @@ pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorc
 pip install -r requirements-deploy.txt
 streamlit run app/streamlit_app.py
 ```
-The first start downloads the two checkpoints (about 1.2 GB) into `models\`. Open http://localhost:8501.
+The first start downloads the model files (about 1.4 GB) into `models\` and checks their SHA-256 hashes. Open http://localhost:8501.
 Tests: `pip install pytest` then `pytest -q`.
 
 ## 10. Tests
 
 ```bash
 python scripts/make_synthetic_data.py   # optional toy data
-pytest -q                               # 20 tests: data, bias fix, all 7 models, Grad-CAM, training,
-                                        # evaluation, Optuna, provenance, API
+pytest -q                               # 44 tests: data, bias fix, all models, Grad-CAM, training,
+                                        # evaluation, Optuna, provenance, API, upload safety
 ```
 The toy dataset is only for testing the code paths — never for reported results.
 
