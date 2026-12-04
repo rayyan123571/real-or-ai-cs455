@@ -166,9 +166,14 @@ def _details(img: dict, res: dict):
         "Generator hints in metadata": prov.get("metadata", {}).get("detail", "not checked"),
     }
     st.markdown(ui.facts_html(rows), unsafe_allow_html=True)
-    st.caption("Non-JPEG files are re-saved as JPEG (quality 96) before the model sees them, exactly as every "
-               "training image was; JPEG files are used as they are. Metadata is easy to strip, so its absence "
-               "proves nothing.")
+    meta = ui.get_predictor().meta.get(res["model"], {})
+    if meta.get("jpeg_normalize", True):
+        prep = ("Non-JPEG files are re-saved as JPEG (quality 96) before the model sees them, exactly as every "
+                "training image was; JPEG files are used as they are.")
+    else:
+        prep = ("The image is used in its original format, resized and centre-cropped the same way as the "
+                "model's training images.")
+    st.caption(prep + " Metadata is easy to strip, so its absence proves nothing.")
 
 
 def _gradcam(img: dict, res: dict):
