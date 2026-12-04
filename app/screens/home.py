@@ -5,16 +5,11 @@ import streamlit as st
 import ui
 
 FAQ = [
-    ("How accurate is it?",
-     "On 15,833 held-out test images from four generators the detector never saw in training (GLIDE, VQDM, Wukong, "
-     "Midjourney) plus real photos, it was right 83.2% of the time (ROC-AUC 0.926). On held-out images from the "
-     "three generators it was trained on it reached 88.3%. It is weakest on Midjourney: 56.6% of those images "
-     "were caught."),
+    ("How accurate is it?", "ACCURACY_ANSWER"),
     ("What does the percentage mean?",
-     "It is the model's estimated probability that the image is AI-generated. For the CLIP detector the raw score "
-     "is calibrated with Platt scaling on held-out images, so 80% should be right about 8 times in 10 on images "
-     "like the training data. On unfamiliar generators the calibration can drift, which is why the middle of the "
-     "scale (35 to 65%) is reported as uncertain."),
+     "It is the model's estimated probability that the image is AI-generated, from a logistic-regression head, so "
+     "80% should be right about 8 times in 10 on images like the test set. Scores between 35 and 65% are "
+     "reported as uncertain instead of being forced into a yes or no."),
     ("Do you keep my images?",
      "No. An upload is held in memory for your browser session while you use the page and is not written to disk "
      "or shared with other visitors. Close the tab and it is gone."),
@@ -42,6 +37,17 @@ def _hero_tiles() -> str:
     return "".join(tiles)
 
 
+def _accuracy_answer() -> str:
+    M = ui.RESULTS["modern"]["head"]
+    return (f"On {M['all test']['n']:,} held-out test images it was right {M['all test']['accuracy']:.1%} of the time: "
+            f"it caught {M['AI 2025 test split']['recall_ai']:.1%} of AI images from 19 generators of 2025 (Gemini, "
+            f"GPT Image, Flux, Midjourney v7 and others), recognised {M['Real photos 2025']['real_correct']:.1%} of "
+            f"real 2025 photos and {M['Real web 2010-19']['real_correct']:.1%} of everyday web images, and "
+            f"{M['GenImage (odd half)']['accuracy']:.1%} of the older GenImage benchmark. On a generator it never saw "
+            f"in training it still catches {ui.RESULTS['modern']['logo_mean']:.0%} on average. It is weakest on "
+            f"Flux Pro 1.1 and GPT Image 1.5.")
+
+
 def render():
     pages = st.session_state["_pages"]
     left, right = st.columns([1.1, 0.9], gap="large", vertical_alignment="center")
@@ -61,10 +67,10 @@ def render():
                 st.switch_page(pages["how"])
         st.markdown(f"""
 <div class="tech">
-  <span>{ui.icon('cpu', 16)}CLIP ViT-L/14 backbone</span>
-  <span>{ui.icon('layers', 16)}Trained on GenImage</span>
+  <span>{ui.icon('layers', 16)}Tested on 19 generators from 2025</span>
+  <span>{ui.icon('cpu', 16)}Community Forensics backbone</span>
   <span>{ui.icon('eye', 16)}Grad-CAM explanations</span>
-  <span>{ui.icon('gauge', 16)}Calibrated probabilities</span>
+  <span>{ui.icon('gauge', 16)}Honest about uncertainty</span>
 </div>""", unsafe_allow_html=True)
     with right:
         st.markdown(f"""
@@ -78,8 +84,8 @@ def render():
                                 "runs on your image."), unsafe_allow_html=True)
     st.markdown(ui.tiles_html([
         ("upload", "Upload an image", "Drop a JPG, PNG or WebP file up to 10 MB, or paste a link to one."),
-        ("cpu", "The model analyzes it", "A CLIP ViT-L/14 encoder describes the image and a trained classifier "
-                                         "scores how much it looks like generator output."),
+        ("cpu", "The model analyzes it", "A vision transformer trained on thousands of generators describes the "
+                                         "image, and our head trained on 2025 generators scores it."),
         ("eye", "Read the evidence", "Get a calibrated probability, the regions that drove it, a frequency view "
                                      "and what the file itself says about its origin."),
     ], cols=3, numbered=True), unsafe_allow_html=True)
@@ -87,8 +93,8 @@ def render():
     st.markdown(ui.section_html("Why Real or AI?", "Built to be trusted, not just to look confident"),
                 unsafe_allow_html=True)
     st.markdown(ui.tiles_html([
-        ("layers", "Tested on unseen generators", "Evaluated on four image generators that were kept out of "
-                                                  "training, the situation detectors meet in the real world."),
+        ("layers", "Built for today's generators", "Trained and tested on Gemini, GPT Image, Flux, Midjourney v7, "
+                                                   "Imagen 4 and 14 more generators released in 2025."),
         ("shield", "Free of a known shortcut", "GenImage's real photos are JPEGs and its AI images PNGs. We "
                                                "removed that cue, so the model can't cheat on file format."),
         ("eye", "Explains itself", "Grad-CAM heat maps show which regions pushed the score, so you can judge the "
@@ -97,17 +103,21 @@ def render():
                                         "being forced into a yes or no."),
     ], cols=4), unsafe_allow_html=True)
 
+    M = ui.RESULTS["modern"]["head"]
     st.markdown(ui.section_html("Results", "Measured on images the model never saw",
-                                "Held-out test sets from the GenImage benchmark (Tiny-GenImage subset)."),
+                                f"{M['all test']['n']:,} held-out test images: AI images from 19 generators of 2025, "
+                                "real photos, everyday web images, the GenImage benchmark and screenshots."),
                 unsafe_allow_html=True)
-    st.markdown(ui.kpis_html([("83.2%", "accuracy on 4 unseen generators (15,833 images)"),
-                              ("0.926", "ROC-AUC on unseen generators"),
-                              ("88.3%", "accuracy on held-out images from the training generators"),
-                              ("35,000", "benchmark images used, 7 generators")]), unsafe_allow_html=True)
+    st.markdown(ui.kpis_html([(f"{M['all test']['accuracy']:.1%}", "overall accuracy on the held-out test set"),
+                              (f"{M['AI 2025 test split']['recall_ai']:.1%}", "of AI images from 2025 generators caught"),
+                              (f"{M['Real web 2010-19']['real_correct']:.1%}", "of everyday web photos recognised as real"),
+                              (f"{ui.RESULTS['modern']['logo_mean']:.0%}", "caught on a generator never seen in training")]),
+                unsafe_allow_html=True)
 
     st.markdown(ui.section_html("Limitations", "What AI detection can't do"), unsafe_allow_html=True)
-    lim = ["Images from generators released after the training data (2025-26 models) are caught less often.",
-           "Midjourney's photorealistic images are the hardest: about 57% were caught in testing.",
+    lim = ["Generators released after the training data (late 2025 onwards) may be caught less often.",
+           "Flux Pro 1.1 and GPT Image 1.5 are the hardest generators in our tests.",
+           "Some real photos, especially polished stock and news images, are flagged; check the source.",
            "Heavy blur, shrinking or repeated compression push the score towards the middle.",
            "Partly edited photos, such as one inpainted object, are out of scope.",
            "A score is a likelihood. Use it together with the image's source, never as proof on its own."]
@@ -117,7 +127,7 @@ def render():
     st.markdown(ui.section_html("FAQ", "Frequently asked questions"), unsafe_allow_html=True)
     for q, a in FAQ:
         with st.expander(q):
-            st.markdown(a)
+            st.markdown(_accuracy_answer() if a == "ACCURACY_ANSWER" else a)
 
     with st.container(key="cta_band"):
         st.markdown('<h2>Check an image now</h2><p>Upload a picture and get a calibrated verdict with the evidence '

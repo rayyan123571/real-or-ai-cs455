@@ -22,7 +22,8 @@ import torch.nn.functional as F
 
 from . import config
 
-MODEL_NAMES = ["cnn", "resnet50", "efficientnet_b0", "vit_b16", "swin_t", "clip_linear", "dual_branch"]
+MODEL_NAMES = ["cnn", "resnet50", "efficientnet_b0", "vit_b16", "swin_t", "clip_linear", "dual_branch", "commfor_vit",
+               "commfor_modern"]
 
 TIMM_NAMES = {
     "resnet50": "resnet50",
@@ -169,6 +170,46 @@ class DualBranchNet(nn.Module):
 
 
 # ======================================================================= factory
+class CommForensicsViT(nn.Module):
+    """Community Forensics detector (Park & Owens, CVPR 2025; MIT licence):
+    a ViT-S/16 trained on 2.7M images from 4,803 generators, released by its
+    authors as OwensLab/commfor-model-384. The original model has one output
+    logit z for "fake"; this wrapper returns the two logits (0, z) so that
+    softmax(...)[:, 1] == sigmoid(z), the same convention as the project's
+    other models. Weights are used as published (no retraining)."""
+
+    def __init__(self, img_size: int = 384):
+        super().__init__()
+        import timm
+
+        self.vit = timm.create_model(f"vit_small_patch16_{img_size}", pretrained=False, num_classes=1)
+
+    def forward(self, x):
+        z = self.vit(x)
+        return torch.cat([torch.zeros_like(z), z], dim=1)
+
+
+class CommForensicsModern(CommForensicsViT):
+    """This project's 2025-generator detector: the frozen Community Forensics
+    ViT-S/16 (weights unchanged) with our own logistic-regression head trained
+    on AIGenImages2026 + real photos (scripts/train_modern_head.py). Input to
+    the head: [384-d CLS embedding, original logit], standardised."""
+
+    def __init__(self, img_size: int = 384, feature_dim: int = 385, hidden: int = 0):
+        super().__init__(img_size)
+        self.register_buffer("feat_mean", torch.zeros(feature_dim))
+        self.register_buffer("feat_scale", torch.ones(feature_dim))
+        # logistic regression (hidden=0) or a one-hidden-layer ReLU MLP
+        self.modern_head = (nn.Linear(feature_dim, 1) if not hidden else
+                            nn.Sequential(nn.Linear(feature_dim, hidden), nn.ReLU(), nn.Linear(hidden, 1)))
+
+    def forward(self, x):
+        f = self.vit.forward_head(self.vit.forward_features(x), pre_logits=True)
+        feat = torch.cat([f, self.vit.head(f)], dim=1)
+        u = self.modern_head((feat - self.feat_mean) / self.feat_scale)
+        return torch.cat([torch.zeros_like(u), u], dim=1)
+
+
 def build_model(name: str, num_classes: int = 2, pretrained: bool = True, dropout: float = 0.2,
                 use_bn: bool = True, freeze_backbone: bool = False, **kwargs) -> nn.Module:
     """Create any project model by name (see MODEL_NAMES)."""
@@ -182,6 +223,10 @@ def build_model(name: str, num_classes: int = 2, pretrained: bool = True, dropou
                                 num_classes, head=kwargs.get("clip_head", "linear"), dropout=dropout,
                                 device=kwargs.get("clip_device"))
         mean, std = config.CLIP_MEAN, config.CLIP_STD
+    elif name == "commfor_vit":
+        model = CommForensicsViT(kwargs.get("commfor_size", 384))
+    elif name == "commfor_modern":
+        model = CommForensicsModern(kwargs.get("commfor_size", 384), hidden=kwargs.get("modern_hidden", 0))
     elif name == "dual_branch":
         model = DualBranchNet(num_classes, pretrained=pretrained, dropout=dropout,
                               rgb_backbone=kwargs.get("rgb_backbone", "efficientnet_b0"))
@@ -238,6 +283,8 @@ def gradcam_layer(model: nn.Module):
         return model.layers[-1].blocks[-1].norm1, _swin_reshape
     if arch == "clip_linear":
         return model.visual.transformer.resblocks[-1].ln_1, _vit_reshape
+    if arch in ("commfor_vit", "commfor_modern"):
+        return model.vit.blocks[-1].norm1, _vit_reshape
     # generic fallback: last conv layer
     convs = [m for m in model.modules() if isinstance(m, nn.Conv2d)]
     if not convs:

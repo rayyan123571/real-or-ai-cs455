@@ -50,7 +50,55 @@ weight storage); see section E for alternatives.
 
 ## B. ML accuracy protection
 
-ACCURACY_SECTION
+**Original evaluation (Colab, full held-out test sets, raw model, threshold 0.5).**
+
+| Test set | n | Accuracy | Precision | Recall (AI) | F1 | ROC-AUC | Confusion [[TN, FP], [FN, TP]] |
+|---|---|---|---|---|---|---|---|
+| Seen generators (SD 1.5, BigGAN, ADM) | 1,500 | 88.3% | 89.2% | 87.2% | 0.882 | 0.952 | [[671, 79], [96, 654]] |
+| Unseen generators (GLIDE, VQDM, Wukong, Midjourney) | 15,833 | 83.2% | 92.9% | 79.5% | 0.857 | 0.926 | [[5226, 607], [2049, 7951]] |
+
+**Fixed test set for before/after checks.** 700 images drawn with a fixed seed from those held-out sets:
+350 real photos and 50 from each of the seven generators (no training images). Training read the dataset
+as a shuffled stream, so the file numbers in the Colab predictions do not equal row numbers on the Hub. The
+shuffle order was reproduced from the dataset's label column (it matches all 17,333 Colab test rows) and the
+700 images were fetched from their exact rows; size and format match the Colab records for every image.
+
+**Results on the fixed set (deployed pipeline: CPU, float16 weight storage).**
+
+| | Accuracy | Precision | Recall (AI) | F1 | Confusion [[TN, FP], [FN, TP]] |
+|---|---|---|---|---|---|
+| Original Colab scores (GPU) for these 700 images | 84.7% | 89.3% | 78.9% | 0.838 | [[317, 33], [74, 276]] |
+| Deployed pipeline, raw model score (same before and after the redesign) | 84.6% | 89.3% | 78.6% | 0.836 | [[317, 33], [75, 275]] |
+
+Per generator (after): BigGAN 100%, GLIDE 96%, real photos 90.6%, VQDM 88%, SD 1.5 82%, ADM 72%,
+Wukong 68%, Midjourney 44%.
+
+**Prediction consistency.**
+- Before vs after the redesign: identical calibrated probability and identical verdict for all 700 images
+  (largest difference 0.0000). The raw score matched too, apart from the rounding of the new `prob_ai_raw`
+  field: one image with a raw score of 0.499986 was reported as 0.5000, which moved it across the 0.5 line
+  in the table above. That field now keeps six decimals.
+- Deployed CPU pipeline vs the original Colab GPU evaluation: mean absolute difference 0.0007, largest
+  0.015; 699 of 700 images get the same 0.5 decision (the other sits right at the threshold).
+- Float16 weight storage vs full float32 on CPU: largest difference 0.0001 in the probability, the same verdict and the same 0.5 decision
+  for all 700 images, so the memory saving costs no accuracy.
+- The app's three-way decision (real / uncertain / AI on the calibrated probability) gives an answer for
+  89.3% of the images and is right on 88.6% of those; 75 images are reported as uncertain and 71 receive a
+  confident but wrong verdict.
+
+**Accuracy issues found (reported, not changed).**
+- Midjourney is the weak spot (44% caught here, 56.6% on the full set), followed by Wukong (68%).
+- Calibration makes scores more extreme (for example a raw 0.815 becomes 0.997). It was fitted on held-out
+  images of the training generators, so on unseen generators some wrong answers are shown with high
+  confidence (71 of 700). The app says this next to every result.
+- Proposed separate plan: refit the calibration on a validation set that includes other generators, or
+  retrain the head with more generators, as a new checkpoint compared on an independent test set. The
+  production model was not modified.
+
+**Original weights preserved.** No training or fine-tuning was run. The checkpoints in the Hugging Face repo
+and the local copies have the same SHA-256 (`f252e105…` for CLIP, `c00ae807…` for EfficientNet), and the app
+now refuses any file that does not match them. Preprocessing, resolution, normalisation and class mapping
+are unchanged (the before/after test above confirms it).
 
 ## C. UI/UX improvements
 
@@ -104,11 +152,59 @@ menu, grids stack, the result ring sits above the text on phones.
 
 ## E. Deployment
 
-DEPLOY_SECTION
+**Platforms compared (checked November 2026).**
+
+| Option | Free tier | Fits the 1.2 GB CLIP model? | Sleep / cold start | Cost to avoid limits |
+|---|---|---|---|---|
+| Streamlit Community Cloud | yes, ~2.7 GB per app | yes (1.4 GB steady, 2.3 GB peak) | sleeps after 12 h without visitors; ~1 min to wake | no paid tier |
+| Hugging Face Spaces | CPU Basic (2 vCPU, 16 GB) is listed as free, but since mid-2026 running Docker/Streamlit Spaces needs PRO | yes | free hardware sleeps after 48 h | PRO $9/month |
+| Render | 512 MB RAM, 0.1 CPU | no | spins down after 15 min, ~1 min to wake | Standard 2 GB: $25/month |
+| Railway | $1/month credit, 0.5 GB per service | no | sleeps when idle | Hobby $5/month plus usage |
+| VPS: Oracle Cloud Always Free | 2 Arm cores, 12 GB RAM (halved in June 2026) | yes | always on | free, card needed at sign-up; you manage the server |
+
+**Decision: stay on Streamlit Community Cloud** and improve its configuration. It is the only free option
+that fits the model without a card or subscription, the app now stays well inside its memory limit, and the
+existing URL keeps working. The Docker image is ready for a move to an Oracle Always Free VM or a paid
+plan if the 12-hour sleep becomes a problem.
+
+**Files prepared.** `Dockerfile` (Python 3.12, CPU PyTorch 2.5.1, web app by default, API with one
+command, health check, non-root user, models downloaded and verified at start), `.dockerignore`,
+`.gitignore` (both exclude `.env`, keys and `.streamlit/secrets.toml`), `docker-compose.yml` (web + API
+sharing one model volume), `app/requirements.txt` for Streamlit Cloud, `.streamlit/config.toml`, README
+deployment section. Model files are not in Git; they come from the Hugging Face repo at a pinned commit
+with SHA-256 checks.
+
+**Actual deployment status.** Pushed to `main` (commit `5dde88f`); Streamlit Community Cloud rebuilt the
+app automatically. Tested on the live URL after the push: the new interface loads, a sample Midjourney image
+was analysed (scan animation, then "AI-generated, 99%"), no resource-limit error.
+Live URL: https://real-or-ai-cs455-dqhyzc6gieszqvzqs2cpcv.streamlit.app/
+Nothing was purchased and no other account or service was created.
 
 ## F. Final testing
 
-TEST_SECTION
+**Automated tests (pytest, 44 passed).** Upload safety (JPG/PNG/WebP/BMP accepted; GIF, TIFF, PDF, empty,
+truncated, 16 px and decompression-bomb files rejected with messages), class mapping and thresholds,
+calibration, checksum refusal for a wrong model file, link safety (private, loopback and cloud-metadata
+addresses refused), result card content, the 2025 model's architecture and pinned head checksum, plus the
+original pipeline tests.
+
+**Browser end-to-end test (`scripts/browser_e2e.py`, 32/32 passed, 4 Dec 2026):** app start; JPG, JPEG and
+PNG uploads analysed with label and percentage equal to the model's own output; replace, repeat and remove;
+a new image never shows the previous result; damaged, non-image, tiny, GIF and >10 MB files rejected;
+two browser sessions isolated; every evidence tab renders; no horizontal overflow or error on Home, AI
+Detection, How It Works and About at 375, 768 and 1280 px.
+
+**Prediction consistency:** before/after the redesign identical on 700 GenImage test images (section B).
+The 2025 model's output in the app equals the offline evaluation (largest difference 8e-8 on 21 images).
+
+**Memory:** with the 2025 model as default the server peaks at 0.97 GB in a full session including Grad-CAM,
+the stress test and the model comparison (limit about 2.7 GB). The 1.2 GB CLIP model loads only when chosen,
+and alone.
+
+**Accuracy of the deployed model:** see `docs/MODERN_MODEL.md` (92.1% on 1,525 held-out images).
+
+**Remaining limitations:** stock-style real photos are the weakest group (84.8% recognised); Flux Pro 1.1 is
+the hardest generator; newer generators may be caught less often.
 
 ## G. Running instructions (Windows)
 

@@ -1,0 +1,338 @@
+{
+ "head": "mlp",
+ "C": 0.1,
+ "cv_scores": {
+  "lr 0.01": 0.9352,
+  "lr 0.03": 0.9349,
+  "lr 0.1": 0.9324,
+  "mlp 0.01": 0.9361,
+  "mlp 0.1": 0.938,
+  "mlp 1.0": 0.9369
+ },
+ "train_n": 9116,
+ "test_n": 1525,
+ "modern_head": {
+  "all test": {
+   "n": 1525,
+   "accuracy": 0.9213,
+   "precision": 0.9011,
+   "recall_ai": 0.9361,
+   "real_correct": 0.9081,
+   "f1": 0.9183,
+   "confusion": [
+    [
+     731,
+     74
+    ],
+    [
+     46,
+     674
+    ]
+   ],
+   "auc": 0.9777
+  },
+  "AI 2025 test split": {
+   "n": 559,
+   "accuracy": 0.9213,
+   "precision": 1.0,
+   "recall_ai": 0.9213,
+   "real_correct": null,
+   "f1": 0.959,
+   "confusion": [
+    [
+     0,
+     0
+    ],
+    [
+     44,
+     515
+    ]
+   ]
+  },
+  "Real photos 2025": {
+   "n": 400,
+   "accuracy": 0.8475,
+   "precision": 0.0,
+   "recall_ai": 0.0,
+   "real_correct": 0.8475,
+   "f1": 0.0,
+   "confusion": [
+    [
+     339,
+     61
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "Real web 2010-19": {
+   "n": 199,
+   "accuracy": 0.9548,
+   "precision": 0.0,
+   "recall_ai": 0.0,
+   "real_correct": 0.9548,
+   "f1": 0.0,
+   "confusion": [
+    [
+     190,
+     9
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "GenImage (odd half)": {
+   "n": 356,
+   "accuracy": 0.9831,
+   "precision": 0.9755,
+   "recall_ai": 0.9876,
+   "real_correct": 0.9795,
+   "f1": 0.9815,
+   "confusion": [
+    [
+     191,
+     4
+    ],
+    [
+     2,
+     159
+    ]
+   ],
+   "auc": 0.9989
+  },
+  "Screenshots": {
+   "n": 11,
+   "accuracy": 1.0,
+   "precision": 0.0,
+   "recall_ai": 0.0,
+   "real_correct": 1.0,
+   "f1": 0.0,
+   "confusion": [
+    [
+     11,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  }
+ },
+ "community_forensics_original": {
+  "all test": {
+   "n": 1525,
+   "accuracy": 0.777,
+   "precision": 0.9774,
+   "recall_ai": 0.5403,
+   "real_correct": 0.9888,
+   "f1": 0.6959,
+   "confusion": [
+    [
+     796,
+     9
+    ],
+    [
+     331,
+     389
+    ]
+   ],
+   "auc": 0.9491
+  },
+  "AI 2025 test split": {
+   "n": 559,
+   "accuracy": 0.4365,
+   "precision": 1.0,
+   "recall_ai": 0.4365,
+   "real_correct": null,
+   "f1": 0.6077,
+   "confusion": [
+    [
+     0,
+     0
+    ],
+    [
+     315,
+     244
+    ]
+   ]
+  },
+  "Real photos 2025": {
+   "n": 400,
+   "accuracy": 0.9875,
+   "precision": 0.0,
+   "recall_ai": 0.0,
+   "real_correct": 0.9875,
+   "f1": 0.0,
+   "confusion": [
+    [
+     395,
+     5
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "Real web 2010-19": {
+   "n": 199,
+   "accuracy": 0.9799,
+   "precision": 0.0,
+   "recall_ai": 0.0,
+   "real_correct": 0.9799,
+   "f1": 0.0,
+   "confusion": [
+    [
+     195,
+     4
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "GenImage (odd half)": {
+   "n": 356,
+   "accuracy": 0.9551,
+   "precision": 1.0,
+   "recall_ai": 0.9006,
+   "real_correct": 1.0,
+   "f1": 0.9477,
+   "confusion": [
+    [
+     195,
+     0
+    ],
+    [
+     16,
+     145
+    ]
+   ],
+   "auc": 0.9987
+  },
+  "Screenshots": {
+   "n": 11,
+   "accuracy": 1.0,
+   "precision": 0.0,
+   "recall_ai": 0.0,
+   "real_correct": 1.0,
+   "f1": 0.0,
+   "confusion": [
+    [
+     11,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  }
+ },
+ "per_generator_test": {
+  "Firefly": {
+   "modern_head": 1.0,
+   "original": 0.529
+  },
+  "bytedance_seedream_v4.5_text-to-image": {
+   "modern_head": 0.968,
+   "original": 0.484
+  },
+  "fast-sdxl": {
+   "modern_head": 0.968,
+   "original": 1.0
+  },
+  "flux-2": {
+   "modern_head": 1.0,
+   "original": 0.677
+  },
+  "flux-2-max": {
+   "modern_head": 0.957,
+   "original": 0.174
+  },
+  "flux-2-pro": {
+   "modern_head": 0.935,
+   "original": 0.226
+  },
+  "flux-pro_v1.1": {
+   "modern_head": 0.613,
+   "original": 0.065
+  },
+  "flux_dev": {
+   "modern_head": 0.957,
+   "original": 0.348
+  },
+  "gemini-25-flash-image": {
+   "modern_head": 0.968,
+   "original": 0.484
+  },
+  "gemini-3-pro-image-preview": {
+   "modern_head": 0.903,
+   "original": 0.161
+  },
+  "gpt-image-1.5": {
+   "modern_head": 0.903,
+   "original": 0.065
+  },
+  "gpt-image-1_text-to-image": {
+   "modern_head": 1.0,
+   "original": 0.516
+  },
+  "hidream-i1-dev": {
+   "modern_head": 0.968,
+   "original": 0.419
+  },
+  "ideogram_v3": {
+   "modern_head": 0.968,
+   "original": 0.677
+  },
+  "imagen4_preview": {
+   "modern_head": 0.968,
+   "original": 0.387
+  },
+  "midjourneyv7": {
+   "modern_head": 0.903,
+   "original": 0.581
+  },
+  "reve_text-to-image": {
+   "modern_head": 0.871,
+   "original": 0.548
+  },
+  "stable-diffusion-v35-medium": {
+   "modern_head": 0.839,
+   "original": 0.452
+  },
+  "z-image_turbo": {
+   "modern_head": 0.871,
+   "original": 0.452
+  }
+ },
+ "leave_one_generator_out_recall": {
+  "Firefly": 1.0,
+  "bytedance_seedream_v4.5_text-to-image": 0.968,
+  "fast-sdxl": 0.871,
+  "flux-2": 1.0,
+  "flux-2-max": 0.913,
+  "flux-2-pro": 0.903,
+  "flux-pro_v1.1": 0.387,
+  "flux_dev": 0.913,
+  "gemini-25-flash-image": 0.968,
+  "gemini-3-pro-image-preview": 0.935,
+  "gpt-image-1.5": 0.742,
+  "gpt-image-1_text-to-image": 1.0,
+  "hidream-i1-dev": 1.0,
+  "ideogram_v3": 0.968,
+  "imagen4_preview": 0.968,
+  "midjourneyv7": 0.839,
+  "reve_text-to-image": 0.839,
+  "stable-diffusion-v35-medium": 0.839,
+  "z-image_turbo": 0.839
+ },
+ "leave_one_generator_out_mean": 0.8891
+}

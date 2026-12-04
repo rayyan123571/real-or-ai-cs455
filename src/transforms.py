@@ -172,8 +172,8 @@ def build_train_transform(level: str = "strong", img_size: int = config.IMG_SIZE
 
 
 def build_eval_transform(img_size: int = config.IMG_SIZE,
-                         mean=config.IMAGENET_MEAN, std=config.IMAGENET_STD):
-    resize = int(img_size * config.RESIZE_SIZE / config.IMG_SIZE)
+                         mean=config.IMAGENET_MEAN, std=config.IMAGENET_STD, resize: int | None = None):
+    resize = resize or int(img_size * config.RESIZE_SIZE / config.IMG_SIZE)
     return T.Compose([T.Resize(resize), T.CenterCrop(img_size),
                       T.ToTensor(), _normalize(mean, std)])
 

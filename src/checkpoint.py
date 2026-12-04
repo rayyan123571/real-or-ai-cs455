@@ -24,7 +24,7 @@ def save_checkpoint(path, model, cfg: dict, epoch: int, metrics: dict) -> None:
 
 
 def model_kwargs(cfg: dict) -> dict:
-    keys = ("clip_arch", "clip_pretrained", "clip_head", "rgb_backbone")
+    keys = ("clip_arch", "clip_pretrained", "clip_head", "rgb_backbone", "commfor_size", "modern_hidden")
     return {k: cfg[k] for k in keys if k in cfg}
 
 

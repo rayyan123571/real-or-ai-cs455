@@ -18,7 +18,7 @@ from .transforms import build_eval_transform, denormalize
 
 
 def explain(model, img: Image.Image, img_size: int = config.IMG_SIZE, target_class: int = config.AI,
-            alpha: float = 0.45):
+            alpha: float = 0.45, resize: int | None = None):
     """
     Returns (overlay PIL image, heatmap array in [0,1] of shape img_size x img_size).
     The overlay is drawn on the exact crop the model saw.
@@ -28,7 +28,7 @@ def explain(model, img: Image.Image, img_size: int = config.IMG_SIZE, target_cla
     from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 
     device = next(model.parameters()).device
-    tf = build_eval_transform(img_size, model.norm_mean, model.norm_std)
+    tf = build_eval_transform(img_size, model.norm_mean, model.norm_std, resize)
     dtype = torch.float32
     x = tf(img.convert("RGB")).unsqueeze(0).to(device, dtype=dtype)
     handles = []

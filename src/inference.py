@@ -8,6 +8,7 @@ Inference wrapper shared by the FastAPI service and the Streamlit app.
 
 import base64
 import io
+import json
 import math
 import os
 import time
@@ -127,7 +128,57 @@ def download_models(model_dir, repo_id: str, revision: str | None = None) -> lis
                 raise RuntimeError(f"{dest.name} from {repo_id}@{revision[:8]} does not match the expected "
                                    "checksum; refusing to load it.")
         got.append(f)
+    for name, spec in config.EXTRA_MODELS.items():
+        if not (model_dir / name).exists():
+            import_published_model(model_dir / name, spec)
+        got.append(name)
     return got
+
+
+def build_modern_model(model_dir) -> list:
+    """Combine the Community Forensics backbone (unchanged) with the project's
+    trained head (config.MODERN_HEAD, a small JSON kept in the repository,
+    SHA-256 checked) into one checkpoint the Predictor can load."""
+    spec = config.MODERN_HEAD
+    model_dir = Path(model_dir)
+    base, dest, head_path = model_dir / spec["base"], model_dir / spec["file"], Path(spec["head_json"])
+    if dest.exists() or not base.exists() or not head_path.exists():
+        return [spec["file"]] if dest.exists() else []
+    if _sha256(head_path) != spec["sha256"]:
+        raise RuntimeError(f"{head_path.name} does not match the expected checksum; refusing to use it.")
+    head = json.loads(head_path.read_text())
+    ckpt = torch.load(base, map_location="cpu", weights_only=False)
+    state = dict(ckpt["state_dict"])
+    state["feat_mean"] = torch.tensor(head["mean"], dtype=torch.float32)
+    state["feat_scale"] = torch.tensor(head["scale"], dtype=torch.float32)
+    layers = head["layers"]
+    if len(layers) == 1:
+        prefixes, hidden = ["modern_head."], 0
+    else:
+        prefixes, hidden = ["modern_head.0.", "modern_head.2."], len(layers[0]["bias"])
+    for pre, layer in zip(prefixes, layers):
+        state[pre + "weight"] = torch.tensor(layer["weight"], dtype=torch.float32)
+        state[pre + "bias"] = torch.tensor(layer["bias"], dtype=torch.float32)
+    cfg = dict(ckpt["config"], **spec["config"], modern_hidden=hidden)
+    torch.save({**ckpt, "arch": "commfor_modern", "config": cfg, "state_dict": state}, dest)
+    return [spec["file"]]
+
+
+def import_published_model(dest, spec: dict):
+    """Download a detector published by its authors (pinned commit, SHA-256
+    checked) and store it in this project's checkpoint format. Weights are
+    copied unchanged; only the file format differs."""
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
+
+    path = hf_hub_download(spec["repo"], spec["file"], revision=spec["revision"])
+    if _sha256(path) != spec["sha256"]:
+        raise RuntimeError(f"{spec['repo']}@{spec['revision'][:8]} does not match the expected checksum; "
+                           "refusing to use it.")
+    state = load_file(path)
+    torch.save({"arch": spec["arch"], "config": dict(spec["config"]), "state_dict": state,
+                "norm_mean": list(config.IMAGENET_MEAN), "norm_std": list(config.IMAGENET_STD),
+                "metrics": {}, "epoch": None}, dest)
 
 
 def _release_memory():
@@ -158,8 +209,14 @@ class Predictor:
         self.model_dir = Path(model_dir or os.environ.get("MODEL_DIR", config.MODEL_DIR))
         self.device = torch.device(device) if device else get_device()
         repo = model_repo or os.environ.get("MODEL_REPO")
-        if repo and not list(self.model_dir.glob("*.pt")):
+        missing = not list(self.model_dir.glob("*.pt")) or any(
+            not (self.model_dir / n).exists() for n in config.EXTRA_MODELS)
+        if repo and missing:
             download_models(self.model_dir, repo)
+        try:
+            build_modern_model(self.model_dir)
+        except Exception as e:  # keep serving the other models rather than failing to start
+            print(f"[real-or-ai] modern model not available: {e}")
         self.max_loaded = int(max_loaded or os.environ.get("MAX_LOADED_MODELS", 2))
         self.calibration = dict(config.CALIBRATION if calibration is None else calibration)
         self.models, self.meta = {}, {}
@@ -172,6 +229,11 @@ class Predictor:
             self.meta[name] = {
                 "arch": info["arch"],
                 "img_size": info["config"].get("img_size", config.IMG_SIZE),
+                "resize": info["config"].get("resize_size"),
+                # our models were trained on JPEG-normalised images (bias fix);
+                # imported models declare whether they want that step
+                "jpeg_normalize": info["config"].get("input_jpeg_normalize", True),
+                "source": info["config"].get("source"),
                 "epoch": info.get("epoch"),
                 "val_metrics": info.get("metrics", {}),
                 # generators the model saw in training (stored by train.py; may be absent in old checkpoints)
@@ -181,7 +243,10 @@ class Predictor:
             del info
         names = list(self.meta)
         # prefer the CLIP model (best on unseen generators) as default
-        pref = os.environ.get("DEFAULT_MODEL") or next((n for n in names if "clip" in n), None)
+        pref = (os.environ.get("DEFAULT_MODEL") or getattr(config, "DEFAULT_MODEL", None)
+                or next((n for n in names if "clip" in n), None))
+        if pref not in self.meta:
+            pref = next((n for n in names if "clip" in n), None)
         self.default = pref if pref in self.meta else (names[0] if names else None)
 
     @property
@@ -196,7 +261,10 @@ class Predictor:
         if name not in self.meta:
             raise KeyError(f"Unknown model '{name}'. Available: {self.available}")
         if name not in self.models:
-            while len(self.models) >= self.max_loaded:  # free memory first
+            big = Path(self.meta[name]["file"]).stat().st_size > 300 * 2**20
+            # free memory first; a big model (CLIP ViT-L) is loaded on its own,
+            # because its loading peak plus other models would not fit free hosting
+            while self.models and (len(self.models) >= self.max_loaded or big):
                 self.models.pop(next(iter(self.models)))
                 _release_memory()
             self.models[name], _ = load_checkpoint(self.meta[name]["file"], self.device,
@@ -214,12 +282,16 @@ class Predictor:
             return True
         return mode == "auto" and self.device.type == "cpu" and Path(path).stat().st_size > 300e6
 
+    @staticmethod
+    def _input(img: Image.Image, meta: dict) -> Image.Image:
+        return to_model_input(img) if meta.get("jpeg_normalize", True) else img
+
     @torch.no_grad()
     def raw_prob_ai(self, img: Image.Image, model_name=None) -> float:
         """Softmax output of the network for the AI class (no calibration)."""
         _, model, meta = self._get(model_name)
-        tf = build_eval_transform(meta["img_size"], model.norm_mean, model.norm_std)
-        x = tf(to_model_input(img)).unsqueeze(0).to(self.device)
+        tf = build_eval_transform(meta["img_size"], model.norm_mean, model.norm_std, meta.get("resize"))
+        x = tf(self._input(img, meta)).unsqueeze(0).to(self.device)
         return float(torch.softmax(model(x).float(), 1)[0, 1])
 
     def calibrate(self, p: float, model_name=None) -> float:
@@ -254,7 +326,7 @@ class Predictor:
             "prob_ai": round(p, 4),
             "prob_real": round(1 - p, 4),
             "confidence": round(max(p, 1 - p), 4),
-            "prob_ai_raw": round(raw_p, 4),
+            "prob_ai_raw": round(raw_p, 6),
             "calibrated": self.is_calibrated(name),
             "inference_ms": round(ms, 1),
             "image_size": list(img.size),
@@ -267,7 +339,8 @@ class Predictor:
             from .gradcam import explain as gradcam
             cam_name, cam_model, cam_meta = name, model, meta
             if cam_model is not None:
-                overlay, _ = gradcam(cam_model, to_model_input(img), cam_meta["img_size"])
+                overlay, _ = gradcam(cam_model, self._input(img, cam_meta), cam_meta["img_size"],
+                                     resize=cam_meta.get("resize"))
                 out["heatmap_png_base64"] = pil_to_b64(overlay)
                 out["heatmap_model"] = cam_name
         return out
@@ -279,9 +352,9 @@ class Predictor:
         from .transforms import denormalize
 
         name, model, meta = self._get(model_name)
-        x = to_model_input(img)
-        _, heat = gradcam(model, x, meta["img_size"])
-        tf = build_eval_transform(meta["img_size"], model.norm_mean, model.norm_std)
+        x = self._input(img, meta)
+        _, heat = gradcam(model, x, meta["img_size"], resize=meta.get("resize"))
+        tf = build_eval_transform(meta["img_size"], model.norm_mean, model.norm_std, meta.get("resize"))
         return heat, denormalize(tf(x), model.norm_mean, model.norm_std)
 
     def compare(self, data_or_img) -> list:

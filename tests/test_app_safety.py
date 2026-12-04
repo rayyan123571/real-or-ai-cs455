@@ -129,3 +129,21 @@ def test_result_card_states_both_probabilities_and_disclaimer():
     assert "Low confidence" in html and "not proof" in html
     html = ui.result_html({"label": "Real", "prob_ai": 0.03, "prob_real": 0.97, "calibrated": True})
     assert "REAL IMAGE" in html and "97%" in html and "Low confidence" not in html
+
+
+def test_modern_head_architecture_and_conventions():
+    import torch
+    from src.models import build_model
+
+    m = build_model("commfor_modern", pretrained=False, commfor_size=384, modern_hidden=8).eval()
+    with torch.no_grad():
+        out = m(torch.randn(2, 3, 384, 384))
+    assert out.shape == (2, 2) and torch.all(out[:, 0] == 0)  # softmax(...)[:, 1] == sigmoid(head logit)
+    assert config.DEFAULT_MODEL == "realorai_modern"
+    assert config.MODERN_HEAD["sha256"] != config.EXTRA_MODELS["commfor_vits384.pt"]["sha256"]
+
+
+def test_modern_head_file_matches_its_pinned_checksum():
+    from src.inference import _sha256
+
+    assert _sha256(config.MODERN_HEAD["head_json"]) == config.MODERN_HEAD["sha256"]

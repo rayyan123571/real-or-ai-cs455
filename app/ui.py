@@ -42,11 +42,19 @@ BLUE, BLUE_BTN, PURPLE = "#4C7DFF", "#2F5BEA", "#7C4DFF"
 REAL, AI, UNSURE = "#34D399", "#FB7185", "#FBBF24"
 LINE = "rgba(148,163,184,.14)"
 
+MODEL_ORDER = ["realorai_modern", "commfor_vits384", "clip_vitl14", "efficientnet_b0"]
+
 MODEL_NOTES = {
-    "clip_vitl14": ("CLIP ViT-L/14 detector",
-                    "Frozen CLIP ViT-L/14 image encoder with a trained linear head. Trained on camera photos "
-                    "plus Stable Diffusion 1.5, BigGAN and ADM images; 83.2% accuracy on four generators it "
-                    "never saw."),
+    "realorai_modern": ("Real or AI? 2025 detector (recommended)",
+                        "Our head trained on 19 image generators from 2025 (Gemini, GPT Image, Flux, Midjourney "
+                        "v7, Imagen 4 and more) and real photos, on top of the frozen Community Forensics backbone."),
+    "clip_vitl14": ("CLIP ViT-L/14 detector (GenImage)",
+                    "Our first model: frozen CLIP ViT-L/14 with a trained linear head, trained on GenImage "
+                    "(Stable Diffusion 1.5, BigGAN, ADM). 83.2% on older unseen generators, weak on 2025 ones."),
+    "commfor_vits384": ("Community Forensics detector",
+                        "ViT-S/16 published by Park & Owens (CVPR 2025), trained on 2.7M images from 4,803 "
+                        "generators; used as released under its MIT licence. Rarely flags real photos, but in our tests it caught "
+                        "only 44% of images from 2025 generators."),
     "efficientnet_b0": ("EfficientNet-B0 detector",
                         "Small CNN fine-tuned on camera photos and Stable Diffusion 1.5 only. Very sure of "
                         "itself on that generator, weak on others. Kept for comparison."),
@@ -335,6 +343,10 @@ def get_predictor() -> Predictor:
                      model_repo=_setting("MODEL_REPO", DEFAULT_MODEL_REPO))
 
 
+def ordered_models(names) -> list:
+    return sorted(names, key=lambda n: MODEL_ORDER.index(n) if n in MODEL_ORDER else 99)
+
+
 def model_title(name: str) -> str:
     return MODEL_NOTES.get(name, (name, ""))[0]
 
@@ -473,6 +485,14 @@ VERDICT = {
 }
 
 
+CAL_NOTE = {
+    "commfor_vits384": "The percentage is the model's own output as published by its authors. It is a "
+                       "likelihood, not a certainty.",
+    "realorai_modern": "The percentage comes from a logistic-regression head, so it is a probability estimate; "
+                       "tested on held-out 2025 images (see How It Works). It is a likelihood, not a certainty.",
+}
+
+
 def pct_text(p: float) -> str:
     """Percent for people: never claims 0% or 100% certainty."""
     return ">99%" if p >= 0.995 else ("<1%" if p < 0.005 else f"{p * 100:.0f}%")
@@ -518,7 +538,7 @@ def result_html(res: dict) -> str:
   <div class="bars">{bars}</div>
   {warn}
   <div class="disclaimer">{icon('shield', 16)}<span>This is a model assessment, not proof of authenticity.
-  {'Probabilities are calibrated (Platt scaling) on held-out images from the training generators; on other generators they can be over- or under-confident.' if res.get('calibrated') else 'This model\'s scores are not calibrated, so read them as relative scores, not exact probabilities.'}</span></div>
+  {CAL_NOTE.get(res.get('model'), 'Probabilities are calibrated (Platt scaling) on held-out images from the training generators; on other generators they can be over- or under-confident.' if res.get('calibrated') else 'This model\'s scores are not calibrated, so read them as relative scores, not exact probabilities.')}</span></div>
 </div>"""
 
 

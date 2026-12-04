@@ -71,10 +71,11 @@ def _single():
             st.markdown(f'<div class="file-meta"><span>{img["name"]}</span><span>{img["size"][0]} × {img["size"][1]} px'
                         f'</span><span>{img["format"]}</span><span>{len(img["data"]) / 1024:.0f} KB</span></div>',
                         unsafe_allow_html=True)
-            names = pred.available
+            names = ui.ordered_models(pred.available)
             st.selectbox("Detector", names, index=names.index(_model()), format_func=ui.model_title, key="model",
-                         help="CLIP ViT-L/14 is the best on generators it never saw. EfficientNet-B0 mainly knows "
-                              "Stable Diffusion 1.5.")
+                         help="The 2025 detector is the most accurate on today's generators. The others are kept "
+                              "for comparison: Community Forensics as published, and the project's first GenImage "
+                              "models.")
             if st.button("Analyze image", type="primary", icon=":material/center_focus_strong:", width="stretch",
                          key="analyze"):
                 st.session_state["analysed"] = (img["hash"], _model())
@@ -251,11 +252,15 @@ def _sweep(image_hash, data, model, kind, levels):
 
 def _compare(img: dict, res: dict):
     pred = ui.get_predictor()
-    st.markdown("The two trained detectors saw different generators in training, so a disagreement tells you "
-                "something.")
-    cols = st.columns(len(pred.available), gap="medium")
+    st.markdown("Every detector in the project on the same image. They were trained on different generators, so "
+                "a disagreement tells you something.")
+    names = ui.ordered_models(pred.available)
+    big = [n for n in names if "clip" in n]  # 1.2 GB model: only on request, to keep memory low on free hosting
+    if big and not st.session_state.get("cmp_big"):
+        names = [n for n in names if n not in big]
     verdicts = []
-    for col, name in zip(cols, pred.available):
+    cols = [c for row in range(0, len(names), 2) for c in st.columns(2, gap="medium")]
+    for col, name in zip(cols, names):
         with col, st.container(key=f"card_cmp_{name}"):
             with st.spinner(f"Running the {ui.model_title(name)}"):
                 r = ui.analyse(img["hash"], img["data"], name)
@@ -265,11 +270,16 @@ def _compare(img: dict, res: dict):
                         f'<p class="muted sm">{ui.pct_text(r["prob_ai"])} AI-generated, '
                         f'{ui.pct_text(r["prob_real"])} real</p>', unsafe_allow_html=True)
             st.caption(ui.MODEL_NOTES.get(name, ("", ""))[1])
+    if big and not st.session_state.get("cmp_big"):
+        if st.button("Also run the CLIP GenImage model (slower)", icon=":material/add:", key="cmp_big_btn"):
+            st.session_state["cmp_big"] = True
+            st.rerun()
     if len(set(verdicts)) == 1:
-        st.success(f"Both detectors agree: {ui.VERDICT[verdicts[0]][3].lower()}.", icon=":material/check_circle:")
+        st.success(f"All detectors agree: {ui.VERDICT[verdicts[0]][3].lower()}.", icon=":material/check_circle:")
     else:
-        st.warning("The detectors disagree. Trust the CLIP detector more for images from unfamiliar generators; "
-                   "the EfficientNet one mainly knows Stable Diffusion 1.5.", icon=":material/call_split:")
+        st.warning("The detectors disagree. Trust the 2025 detector most: it was tested on today's generators. "
+                   "The GenImage models only know the older generators they were trained on.",
+                   icon=":material/call_split:")
 
 
 def _samples():

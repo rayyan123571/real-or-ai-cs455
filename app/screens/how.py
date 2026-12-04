@@ -16,44 +16,47 @@ def render():
                              "well it does on generators it has never seen.", "layers"), unsafe_allow_html=True)
 
     st.markdown(ui.tiles_html([
-        ("file", "Normalise the file", "Non-JPEG uploads are re-saved as JPEG at quality 96, the treatment every "
-                                       "training image had, so the file format can't give the answer away."),
-        ("scan", "Resize and crop", "The short side is resized to 256 pixels and the centre 224 × 224 crop is "
-                                    "kept, the same preprocessing used for evaluation."),
-        ("cpu", "Encode and classify", "A frozen CLIP ViT-L/14 encoder turns the crop into 768 features; a "
-                                       "linear head trained on our data turns them into a score."),
-        ("gauge", "Calibrate and explain", "The score is calibrated into a probability, Grad-CAM traces the regions "
-                                           "behind it, and the file's metadata is checked."),
+        ("file", "Check the file", "Only real JPG, PNG, WebP or BMP images of a sensible size get through; damaged "
+                                   "files and decompression bombs are refused."),
+        ("scan", "Resize and crop", "The short side is resized to 440 pixels and the centre 384 × 384 crop is kept, "
+                                    "exactly as the backbone's authors evaluate it."),
+        ("cpu", "Encode", "A ViT-S/16 vision transformer from Community Forensics (CVPR 2025), trained on 2.7M "
+                          "images from 4,803 generators, turns the crop into 384 features."),
+        ("gauge", "Classify and explain", "Our head, trained on 19 generators from 2025 and real photos, turns the "
+                                          "features into a probability; Grad-CAM shows the regions behind it."),
     ], cols=4, numbered=True), unsafe_allow_html=True)
 
-    st.markdown(ui.section_html("The model", "Why a frozen CLIP encoder",
-                                "Detectors trained end to end on one generator learn that generator's quirks and "
-                                "fail on others. A large pretrained encoder that is not fine-tuned keeps general "
-                                "image features, so the small head on top transfers better (Ojha et al., CVPR "
-                                "2023)."), unsafe_allow_html=True)
+    st.markdown(ui.section_html("The model", "A strong backbone and a head trained for 2025",
+                                "Our first detectors (trained on the 2023 GenImage benchmark) did well on older "
+                                "generators but missed most images from 2025 generators and flagged many real "
+                                "photos. Detectors generalise when they have seen many generators, so we kept the "
+                                "Community Forensics backbone frozen and trained our own classifier on modern "
+                                "generators."), unsafe_allow_html=True)
+    MD = ui.RESULTS["modern"]
     a, b = st.columns(2, gap="large")
     with a, st.container(key="card_arch"):
         st.markdown(ui.facts_html({
-            "Backbone": "CLIP ViT-L/14 (OpenAI weights), frozen",
-            "Head": "Linear layer on the 768-dim image embedding",
-            "Input": "224 × 224 RGB, CLIP mean/std normalisation",
-            "Output": "Softmax over Real / AI-generated",
-            "Calibration": "Platt scaling (a = 3.713, b = 0.379)",
-            "Training generators": "Stable Diffusion 1.5, BigGAN, ADM",
+            "Backbone": "ViT-S/16 at 384 px, Community Forensics (Park & Owens, CVPR 2025), frozen, MIT licence",
+            "Backbone training": "2.7M images from 4,803 generators (by its authors)",
+            "Our head": "Logistic regression on the 384-d embedding plus the backbone's own score",
+            "Head training data": f"{MD['train_n']:,} images: AIGenImages2026 train split (19 generators of 2025), "
+                                  "real photos from news sites and social media, web photos, GenImage",
+            "Regularisation": "C chosen by 5-fold cross-validation on the training split only",
+            "Output": "Probability of AI-generated; 35–65% reported as uncertain",
             "Explanations": "Grad-CAM on the last transformer block",
         }), unsafe_allow_html=True)
     with b, st.container(key="card_data"):
-        st.markdown(f"""<h3 style="font-size:var(--t-h4);margin:0 0 8px">The data</h3>
-<p class="muted sm">{R['dataset']['name']}: {R['dataset']['total']:,} images, {R['dataset']['real']:,} real
-ImageNet photos and {R['dataset']['per_generator']:,} from each of seven generators. The full GenImage
-benchmark has {R['dataset']['full_genimage_images']:,} images (about 500 GB); the official subset keeps the
-same generators at a size that trains on a free GPU.</p>
-<h3 style="font-size:var(--t-h4);margin:20px 0 8px">A shortcut we removed</h3>
-<p class="muted sm">Every real photo in GenImage is a {R['bias']['real_format']}; every AI image is a
-{R['bias']['ai_format']}. A classifier that sees only the file type and size, never a pixel, scores
-{R['bias']['metadata_only_before']:.0%} balanced accuracy. We re-save AI images as JPEG at the same quality and
-resize both classes identically; after that the shortcut scores {R['bias']['metadata_only_after']:.0%}, chance
-level.</p>""", unsafe_allow_html=True)
+        H = MD["head"]
+        st.markdown(f"""<h3 style="font-size:var(--t-h4);margin:0 0 8px">How it was tested</h3>
+<p class="muted sm">The test images were never used for training: the official test split of AIGenImages2026
+({H['AI 2025 test split']['n']} AI images from 19 generators released in 2025), {H['Real photos 2025']['n']} real
+photos held out from the same source, {H['Real web 2010-19']['n']} everyday web images from before image
+generators existed, half of our GenImage test set and screenshots. Thresholds were fixed before testing.</p>
+<h3 style="font-size:var(--t-h4);margin:20px 0 8px">Generators it has never seen</h3>
+<p class="muted sm">To check that the head learned what AI images have in common rather than memorising
+19 generators, we retrained it 19 times, each time leaving one generator out completely, and tested on that
+generator. It still caught {MD['logo_mean']:.0%} of the left-out generator's images on average.</p>""",
+                    unsafe_allow_html=True)
 
     st.markdown(ui.section_html("Reading a result", "What the numbers mean"), unsafe_allow_html=True)
     st.markdown(ui.tiles_html([
@@ -65,10 +68,55 @@ level.</p>""", unsafe_allow_html=True)
                                           "view to see where."),
     ], cols=3), unsafe_allow_html=True)
 
-    st.markdown(ui.section_html("Evaluation", "Seen versus unseen generators",
-                                "Most detectors score above 90% on the generator they were trained on and fall "
-                                "towards chance on the others. Training the CLIP head on three different "
-                                "generators is what made it generalise."), unsafe_allow_html=True)
+    st.markdown(ui.section_html("Evaluation", "Every model on the same 2025 test images",
+                                f"{MD['common_subset']['n']} held-out images (AI from 19 generators of 2025, real "
+                                "photos and web images) scored by all four detectors in the project."),
+                unsafe_allow_html=True)
+    with st.container(key="card_modern_cmp"):
+        cm = pd.DataFrame(MD["common_subset"]["models"])
+        long = cm.melt(id_vars="name", value_vars=["accuracy", "ai_caught", "real_correct"], var_name="Measure",
+                       value_name="Share")
+        long["Measure"] = long["Measure"].map({"accuracy": "Overall accuracy", "ai_caught": "AI images caught",
+                                               "real_correct": "Real images recognised"})
+        st.altair_chart(ui.chart(alt.Chart(long).mark_bar(cornerRadiusEnd=3).encode(
+            x=alt.X("Share:Q", title=None, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%")),
+            y=alt.Y("name:N", title=None, sort=list(cm.name), axis=alt.Axis(labelLimit=320, labelFontSize=13)),
+            yOffset=alt.YOffset("Measure:N", sort=["Overall accuracy", "AI images caught", "Real images recognised"]),
+            color=alt.Color("Measure:N", sort=["Overall accuracy", "AI images caught", "Real images recognised"],
+                            scale=alt.Scale(range=[ui.BLUE, ui.AI, ui.REAL]),
+                            legend=alt.Legend(orient="top", title=None, labelFontSize=13)),
+            tooltip=["name", "Measure", alt.Tooltip("Share:Q", format=".1%")]).properties(height=360)),
+            use_container_width=True)
+
+    a, b = st.columns([7, 5], gap="medium")
+    with a, st.container(key="card_modern_gen"):
+        st.markdown("**AI images caught, generator by generator (2025 test split)**")
+        g = pd.DataFrame(MD["per_generator"]).melt(id_vars="generator", var_name="Model", value_name="Caught")
+        order = list(pd.DataFrame(MD["per_generator"]).sort_values("Real or AI? 2025 detector").generator)
+        st.altair_chart(ui.chart(alt.Chart(g).mark_bar(cornerRadiusEnd=3).encode(
+            x=alt.X("Caught:Q", title=None, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%")),
+            y=alt.Y("generator:N", sort=order, title=None, axis=alt.Axis(labelFontSize=12)),
+            yOffset="Model:N",
+            color=alt.Color("Model:N", scale=alt.Scale(domain=["Real or AI? 2025 detector", "Community Forensics"],
+                                                       range=[ui.BLUE, SEEN]),
+                            legend=alt.Legend(orient="top", title=None, labelFontSize=13)),
+            tooltip=["generator", "Model", alt.Tooltip("Caught:Q", format=".1%")]).properties(height=620)),
+            use_container_width=True)
+    with b, st.container(key="card_logo"):
+        st.markdown("**Caught when the generator was left out of training**")
+        lg = pd.DataFrame(MD["logo"])
+        st.altair_chart(ui.chart(alt.Chart(lg).mark_bar(cornerRadiusEnd=3, color=ui.BLUE).encode(
+            x=alt.X("recall:Q", title=None, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%")),
+            y=alt.Y("generator:N", sort="-x", title=None, axis=alt.Axis(labelFontSize=12)),
+            tooltip=["generator", alt.Tooltip("recall:Q", format=".1%")]).properties(height=520)),
+            use_container_width=True)
+        st.caption(f"Average {MD['logo_mean']:.1%}. Each bar is a separate model trained without that generator.")
+
+    st.markdown(ui.section_html("Phase 1", "GenImage experiments: seen versus unseen generators",
+                                "Our first study trained nine detectors on the GenImage benchmark (2023 "
+                                "generators). Most score above 90% on the generator they were trained on and fall "
+                                "towards chance on the others; the CLIP model trained on three generators "
+                                "generalised best."), unsafe_allow_html=True)
     with st.container(key="card_seen"):
         m = pd.DataFrame(R["models"])
         long = m.melt(id_vars="run", value_vars=["seen", "unseen"], var_name="Test set", value_name="Accuracy")
@@ -90,7 +138,7 @@ level.</p>""", unsafe_allow_html=True)
 
     a, b = st.columns([7, 5], gap="medium")
     with a, st.container(key="card_gen"):
-        st.markdown("**The deployed detector, generator by generator**")
+        st.markdown("**CLIP GenImage model, generator by generator**")
         g = pd.DataFrame(R["per_generator_best"])
         g["Group"] = g.seen.map({True: "Seen in training", False: "Never seen"})
         st.altair_chart(ui.chart(alt.Chart(g).mark_bar(cornerRadiusEnd=3).encode(

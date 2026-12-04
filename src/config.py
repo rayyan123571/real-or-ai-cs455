@@ -103,6 +103,37 @@ MODEL_SHA256 = {
     "efficientnet_b0.pt": "c00ae807f9b2496a17a710f290951219abe7580718d86d43231f2b4f1ac518c3",
 }
 
+# Detectors published by other authors, used unchanged as an extra model.
+# Community Forensics (Park & Owens, CVPR 2025, MIT licence): ViT-S/16 at 384 px
+# trained on 2.7M images from 4,803 generators. Preprocessing as in the authors'
+# eval code: resize 440, centre-crop 384, ImageNet mean/std, sigmoid = P(fake).
+EXTRA_MODELS = {
+    "commfor_vits384.pt": {
+        "repo": "OwensLab/commfor-model-384",
+        "revision": "6076002bf0d9dd37537f965ee2f06f826c333b61",
+        "file": "model.safetensors",
+        "sha256": "b89f36275f3bf5e2b040eee36597a8f19db051bff9a473a9cf7b2466284fb387",
+        "arch": "commfor_vit",
+        "config": {"img_size": 384, "resize_size": 440, "commfor_size": 384, "input_jpeg_normalize": False,
+                   "source": "Community Forensics (Park & Owens, CVPR 2025), OwensLab/commfor-model-384",
+                   "trained_on": ["Community Forensics: 4,803 generators"]},
+    },
+}
+
+# Model the app uses unless the visitor picks another one (env DEFAULT_MODEL overrides).
+DEFAULT_MODEL = "realorai_modern"
+
+# The project's own 2025-generator head on top of Community Forensics
+# (trained by scripts/train_modern_head.py; small JSON kept in the repo).
+MODERN_HEAD = {
+    "file": "realorai_modern.pt",
+    "base": "commfor_vits384.pt",
+    "head_json": str(Path(__file__).resolve().parent / "assets" / "modern_head.json"),
+    "sha256": "b74db7675006d6d47e61515e05e9c260838ff82a5319fd1bfb14b1087526a66b",
+    "config": {"source": "Real-or-AI modern head on Community Forensics ViT-S/16",
+               "trained_on": ["AIGenImages2026 train split (19 generators, 2025)", "real photos 2010-2025"]},
+}
+
 CALIBRATION = {
     "clip_vitl14": (3.713, 0.379),
 }

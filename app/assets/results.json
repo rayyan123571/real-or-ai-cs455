@@ -248,5 +248,442 @@
     0.761
    ]
   ]
+ },
+ "modern": {
+  "test_n": 1525,
+  "train_n": 9116,
+  "head": {
+   "all test": {
+    "n": 1525,
+    "accuracy": 0.9213,
+    "precision": 0.9011,
+    "recall_ai": 0.9361,
+    "real_correct": 0.9081,
+    "f1": 0.9183,
+    "confusion": [
+     [
+      731,
+      74
+     ],
+     [
+      46,
+      674
+     ]
+    ],
+    "auc": 0.9777
+   },
+   "AI 2025 test split": {
+    "n": 559,
+    "accuracy": 0.9213,
+    "precision": 1.0,
+    "recall_ai": 0.9213,
+    "real_correct": null,
+    "f1": 0.959,
+    "confusion": [
+     [
+      0,
+      0
+     ],
+     [
+      44,
+      515
+     ]
+    ]
+   },
+   "Real photos 2025": {
+    "n": 400,
+    "accuracy": 0.8475,
+    "precision": 0.0,
+    "recall_ai": 0.0,
+    "real_correct": 0.8475,
+    "f1": 0.0,
+    "confusion": [
+     [
+      339,
+      61
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   "Real web 2010-19": {
+    "n": 199,
+    "accuracy": 0.9548,
+    "precision": 0.0,
+    "recall_ai": 0.0,
+    "real_correct": 0.9548,
+    "f1": 0.0,
+    "confusion": [
+     [
+      190,
+      9
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   "GenImage (odd half)": {
+    "n": 356,
+    "accuracy": 0.9831,
+    "precision": 0.9755,
+    "recall_ai": 0.9876,
+    "real_correct": 0.9795,
+    "f1": 0.9815,
+    "confusion": [
+     [
+      191,
+      4
+     ],
+     [
+      2,
+      159
+     ]
+    ],
+    "auc": 0.9989
+   },
+   "Screenshots": {
+    "n": 11,
+    "accuracy": 1.0,
+    "precision": 0.0,
+    "recall_ai": 0.0,
+    "real_correct": 1.0,
+    "f1": 0.0,
+    "confusion": [
+     [
+      11,
+      0
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  "commfor": {
+   "all test": {
+    "n": 1525,
+    "accuracy": 0.777,
+    "precision": 0.9774,
+    "recall_ai": 0.5403,
+    "real_correct": 0.9888,
+    "f1": 0.6959,
+    "confusion": [
+     [
+      796,
+      9
+     ],
+     [
+      331,
+      389
+     ]
+    ],
+    "auc": 0.9491
+   },
+   "AI 2025 test split": {
+    "n": 559,
+    "accuracy": 0.4365,
+    "precision": 1.0,
+    "recall_ai": 0.4365,
+    "real_correct": null,
+    "f1": 0.6077,
+    "confusion": [
+     [
+      0,
+      0
+     ],
+     [
+      315,
+      244
+     ]
+    ]
+   },
+   "Real photos 2025": {
+    "n": 400,
+    "accuracy": 0.9875,
+    "precision": 0.0,
+    "recall_ai": 0.0,
+    "real_correct": 0.9875,
+    "f1": 0.0,
+    "confusion": [
+     [
+      395,
+      5
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   "Real web 2010-19": {
+    "n": 199,
+    "accuracy": 0.9799,
+    "precision": 0.0,
+    "recall_ai": 0.0,
+    "real_correct": 0.9799,
+    "f1": 0.0,
+    "confusion": [
+     [
+      195,
+      4
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   },
+   "GenImage (odd half)": {
+    "n": 356,
+    "accuracy": 0.9551,
+    "precision": 1.0,
+    "recall_ai": 0.9006,
+    "real_correct": 1.0,
+    "f1": 0.9477,
+    "confusion": [
+     [
+      195,
+      0
+     ],
+     [
+      16,
+      145
+     ]
+    ],
+    "auc": 0.9987
+   },
+   "Screenshots": {
+    "n": 11,
+    "accuracy": 1.0,
+    "precision": 0.0,
+    "recall_ai": 0.0,
+    "real_correct": 1.0,
+    "f1": 0.0,
+    "confusion": [
+     [
+      11,
+      0
+     ],
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  "common_subset": {
+   "n": 562,
+   "models": [
+    {
+     "name": "Real or AI? 2025 detector",
+     "n": 562,
+     "accuracy": 0.927,
+     "ai_caught": 0.939,
+     "real_correct": 0.9027
+    },
+    {
+     "name": "Community Forensics (as published)",
+     "n": 562,
+     "accuracy": 0.6157,
+     "ai_caught": 0.435,
+     "real_correct": 0.9838
+    },
+    {
+     "name": "CLIP ViT-L/14 (our GenImage model)",
+     "n": 562,
+     "accuracy": 0.5819,
+     "ai_caught": 0.5968,
+     "real_correct": 0.5514
+    },
+    {
+     "name": "EfficientNet-B0 (our GenImage model)",
+     "n": 562,
+     "accuracy": 0.3861,
+     "ai_caught": 0.1485,
+     "real_correct": 0.8703
+    }
+   ]
+  },
+  "per_generator": [
+   {
+    "generator": "Adobe Firefly",
+    "Real or AI? 2025 detector": 1.0,
+    "Community Forensics": 0.529
+   },
+   {
+    "generator": "Seedream 4.5",
+    "Real or AI? 2025 detector": 0.968,
+    "Community Forensics": 0.484
+   },
+   {
+    "generator": "SDXL",
+    "Real or AI? 2025 detector": 0.968,
+    "Community Forensics": 1.0
+   },
+   {
+    "generator": "Flux 2",
+    "Real or AI? 2025 detector": 1.0,
+    "Community Forensics": 0.677
+   },
+   {
+    "generator": "Flux 2 Max",
+    "Real or AI? 2025 detector": 0.957,
+    "Community Forensics": 0.174
+   },
+   {
+    "generator": "Flux 2 Pro",
+    "Real or AI? 2025 detector": 0.935,
+    "Community Forensics": 0.226
+   },
+   {
+    "generator": "Flux Pro 1.1",
+    "Real or AI? 2025 detector": 0.613,
+    "Community Forensics": 0.065
+   },
+   {
+    "generator": "Flux Dev",
+    "Real or AI? 2025 detector": 0.957,
+    "Community Forensics": 0.348
+   },
+   {
+    "generator": "Gemini 2.5 Flash",
+    "Real or AI? 2025 detector": 0.968,
+    "Community Forensics": 0.484
+   },
+   {
+    "generator": "Gemini 3 Pro",
+    "Real or AI? 2025 detector": 0.903,
+    "Community Forensics": 0.161
+   },
+   {
+    "generator": "GPT Image 1.5",
+    "Real or AI? 2025 detector": 0.903,
+    "Community Forensics": 0.065
+   },
+   {
+    "generator": "GPT Image 1",
+    "Real or AI? 2025 detector": 1.0,
+    "Community Forensics": 0.516
+   },
+   {
+    "generator": "HiDream I1",
+    "Real or AI? 2025 detector": 0.968,
+    "Community Forensics": 0.419
+   },
+   {
+    "generator": "Ideogram 3",
+    "Real or AI? 2025 detector": 0.968,
+    "Community Forensics": 0.677
+   },
+   {
+    "generator": "Imagen 4",
+    "Real or AI? 2025 detector": 0.968,
+    "Community Forensics": 0.387
+   },
+   {
+    "generator": "Midjourney v7",
+    "Real or AI? 2025 detector": 0.903,
+    "Community Forensics": 0.581
+   },
+   {
+    "generator": "Reve",
+    "Real or AI? 2025 detector": 0.871,
+    "Community Forensics": 0.548
+   },
+   {
+    "generator": "SD 3.5 Medium",
+    "Real or AI? 2025 detector": 0.839,
+    "Community Forensics": 0.452
+   },
+   {
+    "generator": "Z-Image Turbo",
+    "Real or AI? 2025 detector": 0.871,
+    "Community Forensics": 0.452
+   }
+  ],
+  "logo": [
+   {
+    "generator": "Adobe Firefly",
+    "recall": 1.0
+   },
+   {
+    "generator": "Seedream 4.5",
+    "recall": 0.968
+   },
+   {
+    "generator": "SDXL",
+    "recall": 0.871
+   },
+   {
+    "generator": "Flux 2",
+    "recall": 1.0
+   },
+   {
+    "generator": "Flux 2 Max",
+    "recall": 0.913
+   },
+   {
+    "generator": "Flux 2 Pro",
+    "recall": 0.903
+   },
+   {
+    "generator": "Flux Pro 1.1",
+    "recall": 0.387
+   },
+   {
+    "generator": "Flux Dev",
+    "recall": 0.913
+   },
+   {
+    "generator": "Gemini 2.5 Flash",
+    "recall": 0.968
+   },
+   {
+    "generator": "Gemini 3 Pro",
+    "recall": 0.935
+   },
+   {
+    "generator": "GPT Image 1.5",
+    "recall": 0.742
+   },
+   {
+    "generator": "GPT Image 1",
+    "recall": 1.0
+   },
+   {
+    "generator": "HiDream I1",
+    "recall": 1.0
+   },
+   {
+    "generator": "Ideogram 3",
+    "recall": 0.968
+   },
+   {
+    "generator": "Imagen 4",
+    "recall": 0.968
+   },
+   {
+    "generator": "Midjourney v7",
+    "recall": 0.839
+   },
+   {
+    "generator": "Reve",
+    "recall": 0.839
+   },
+   {
+    "generator": "SD 3.5 Medium",
+    "recall": 0.839
+   },
+   {
+    "generator": "Z-Image Turbo",
+    "recall": 0.839
+   }
+  ],
+  "logo_mean": 0.8891
  }
 }
